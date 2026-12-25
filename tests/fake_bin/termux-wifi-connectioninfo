@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""Imita la orden de Termux SOLO para pruebas de software. Lee la escena de $WV_FAKE_SCENE."""
+import json
+import os
+import random
+import time
+
+scene = "reposo"
+path = os.environ.get("WV_FAKE_SCENE")
+if path and os.path.exists(path):
+    scene = open(path).read().strip() or scene
+if scene == "sin_senal":
+    print(json.dumps({"rssi": -127, "link_speed_mbps": -1, "frequency_mhz": -1, "supplicant_state": "DISCONNECTED"}))
+else:
+    refresh = float(os.environ.get("WV_FAKE_REFRESH", "3"))
+    rng = random.Random(int(time.time() / refresh) * 7919 + len(scene))
+    rssi = round(-54 + rng.gauss(0, 3.2 if scene == "movimiento" else 0.35))
+    print(json.dumps({"bssid": "02:00:00:00:00:00", "frequency_mhz": 5180, "ip": "192.168.1.50", "link_speed_mbps": 390 if rssi < -56 else 433,
+                      "mac_address": "02:00:00:00:00:00", "network_id": 0, "rssi": rssi, "ssid": "<unknown ssid>", "ssid_hidden": True, "supplicant_state": "COMPLETED"}))

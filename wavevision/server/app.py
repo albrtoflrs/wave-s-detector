@@ -23,7 +23,7 @@ from .. import __version__
 from ..calibration import protocol
 from ..config import ConfigError
 from ..core import Busy
-from ..mapping.room import KINDS, RoomError, default_room
+from ..mapping.room import KINDS, RoomError, default_room, validate
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 MAX_BODY = 2 * 1024 * 1024
@@ -348,6 +348,12 @@ def get_room(h, core):
 @route("POST", "/api/room")
 def put_room(h, core):
     return {"room": core.set_room(h.body())}
+
+
+@route("POST", "/api/room/validate")
+def check_room(h, core):
+    """Comprueba una habitación importada sin aplicarla."""
+    return {"room": validate(h.body())}
 
 
 @route("GET", "/api/rooms")

@@ -5,7 +5,10 @@ set -u
 
 if en_termux; then
   echo "1/3 Instalando paquetes de Termux..."
-  pkg update -y || echo "Aviso: no se pudo actualizar la lista de paquetes."
+  # Hay que actualizar TODO antes de instalar nada: si no, los paquetes nuevos buscan bibliotecas
+  # que Termux todavía no tiene («CANNOT LINK EXECUTABLE ... libcrypto.so»).
+  apt-get update || echo "Aviso: no se pudo actualizar la lista de paquetes."
+  apt-get dist-upgrade -y -o Dpkg::Options::=--force-confold || { echo "No se pudo actualizar Termux. Ejecuta: pkg upgrade -y"; exit 1; }
   pkg install -y python termux-api git iproute2 || { echo "No se pudieron instalar los paquetes. Revisa la conexión y repite."; exit 1; }
   pkg install -y libqrencode || echo "Aviso: sin código QR. Escribirás la dirección a mano."
 else

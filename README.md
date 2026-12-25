@@ -25,7 +25,11 @@ El motivo está en [LIMITATIONS.md](LIMITATIONS.md): Android entrega un único n
 
 1. Desde el navegador del Xiaomi, instala **Termux** y **Termux:API** desde [F-Droid](https://f-droid.org). Los dos del mismo sitio: la versión de Google Play no sirve.
 2. Abre **Termux:API** una vez. Si pide permiso de ubicación, concédelo: Android lo exige para dar datos WiFi.
-3. Abre **Termux** y ejecuta, una por una:
+3. Abre **Termux** y ejecuta, una por una. La primera tarda unos minutos; si pregunta algo, pulsa Intro:
+
+```bash
+pkg upgrade -y
+```
 
 ```bash
 pkg install -y git
@@ -68,6 +72,7 @@ La guía completa está en [CALIBRATION.md](CALIBRATION.md).
 
 ## Problemas frecuentes
 
+- **«CANNOT LINK EXECUTABLE … library not found»:** Termux está a medio actualizar. Ejecuta `pkg upgrade -y` y repite la orden que falló.
 - **«Termux:API no responde»:** falta la app Termux:API, o procede de otra tienda que Termux.
 - **El iPhone no abre la dirección:** comprueba que los dos están en la misma WiFi y que no es la red de invitados.
 - **Safari avisa de que no es seguro:** es normal. La conexión es local y no usa HTTPS.

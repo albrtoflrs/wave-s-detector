@@ -52,6 +52,8 @@ Ninguno todavía.
 
 **Hecho:** `mapping/roomplan.py` convierte el JSON de RoomPlan en habitación editable; se carga desde Editor 3D → Archivos. Acepta varias variantes del formato. **Sin probar con un archivo real:** no se pudo consultar un ejemplo oficial ni la ficha de la app RoomTrace. Si el archivo del usuario no se reconoce, adaptar el lector con su estructura, sin subir el archivo al repositorio.
 
+**Primer uso real en el Xiaomi:** al instalar git sin actualizar antes Termux, git falló con «CANNOT LINK EXECUTABLE … libcrypto.so.4». Corregidos README e `install.sh`: primero se actualiza todo Termux.
+
 ## Próxima tarea
 
 Recibir el escaneo de la habitación y comprobar la importación.

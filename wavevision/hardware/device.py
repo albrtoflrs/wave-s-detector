@@ -8,6 +8,8 @@ import shutil
 import socket
 import subprocess
 
+from .. import proc
+
 NOTIFICATION_ID = "wavevision"
 
 
@@ -16,10 +18,10 @@ def run(args, timeout=6.0) -> str | None:
     if shutil.which(args[0]) is None:
         return None
     try:
-        done = subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=False)
+        status, out, _ = proc.run(args, timeout)
     except (OSError, subprocess.TimeoutExpired):
         return None
-    return done.stdout.strip() if done.returncode == 0 else None
+    return out.strip() if status == 0 else None
 
 
 def battery() -> dict | None:
@@ -35,15 +37,16 @@ def battery() -> dict | None:
 
 
 def notify_active(active: bool) -> None:
-    """Aviso permanente en Android mientras se leen señales: no hay detección oculta."""
+    """Aviso permanente en Android mientras se leen señales: no hay detección oculta.
+
+    El bloqueo de reposo lo gestiona start.sh: el servidor debe seguir accesible con la detección apagada.
+    """
     if active:
-        run(["termux-wake-lock"])
         run(["termux-notification", "--id", NOTIFICATION_ID, "--ongoing", "--alert-once",
              "--title", "WaveVision 3D: detección activa",
              "--content", "Se están leyendo señales WiFi en esta habitación."])
     else:
         run(["termux-notification-remove", NOTIFICATION_ID])
-        run(["termux-wake-unlock"])
 
 
 def local_addresses() -> list[str]:

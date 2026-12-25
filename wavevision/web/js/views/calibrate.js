@@ -68,6 +68,7 @@ export default function calibrate(root) {
           Object.keys(counts).length ? h('div.cuentas', {}, Object.entries(counts).map(([k, v]) => h('span', { 'data-listo': v >= 5 }, label(k), h('b', {}, v)))) : h('p.nota', {}, 'Sin ejemplos todavía.'),
           model ? h('button.resultado', { onclick: () => showReport(model) }, h('span', {}, h('small', {}, 'Modelo activo'), h('strong', {}, model.report.label)),
             h('span', {}, h('small', {}, 'Acierto equilibrado'), h('strong', {}, pct(model.report.score))), icon('flecha', 18)) : null,
+          data.unused.includes(t.id) ? h('p.aviso-panel', {}, icon('aviso', 17), 'Este modelo no se está usando porque la ventana o el ritmo de la señal han cambiado. Vuelve a entrenarlo.') : null,
           h('div.fila', {}, h('button.boton', { disabled: !ready || job?.running, onclick: act(() => api('train', { task: t.id })) }, model ? 'Volver a entrenar' : 'Entrenar'),
             data.models.some((m) => m.task === t.id) ? h('button.boton.plano', { onclick: () => versions(t.id) }, 'Versiones') : null),
           ready ? null : h('p.nota', {}, 'Hacen falta 5 grabaciones de al menos dos categorías.'));
@@ -109,7 +110,8 @@ export default function calibrate(root) {
           h('div.cuentas', {}, Object.entries(done).map(([k, v]) => h('span', { 'data-listo': v >= (id === 'movimiento' ? 10 : 8) }, label(k), h('b', {}, v)))),
           last && gate.evaluated ? results(id, last.result, gate) : null,
           ready ? h('div.fila', {}, h('button.boton.principal', { onclick: act(async () => { unlockAudio(); await api('calibration/blind', { task: id }); }) }, 'Siguiente ensayo'),
-            h('button.boton', { disabled: !total, onclick: act(() => api('evaluate', { task: id })) }, 'Evaluar')) : h('p.nota', {}, data.profile.baseline ? 'Entrena antes un modelo para esta función.' : 'Graba antes la habitación vacía.'));
+            h('button.boton', { disabled: !total, onclick: act(() => api('evaluate', { task: id })) }, 'Evaluar'),
+          id === 'movimiento' ? h('button.boton.plano', { onclick: act(async () => { unlockAudio(); await api('calibration/blind', { task: id, long: true }); }) }, 'Vacía 30 min') : null) : h('p.nota', {}, data.profile.baseline ? 'Entrena antes un modelo para esta función.' : 'Graba antes la habitación vacía.'));
       }));
   }
 

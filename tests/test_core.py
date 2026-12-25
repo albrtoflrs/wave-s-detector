@@ -126,6 +126,19 @@ def test_full_cycle_unlocks_motion_only_after_blind_test(rig):
     assert not gate["passed"] and "repítela" in gate["reasons"][0]
 
 
+def test_new_empty_recording_keeps_trained_models_usable(rig):
+    core = rig.core
+    for _ in range(6):
+        rig.record("A1")
+        rig.record("E8")
+    core.train("movimiento")
+    assert rig.job()["error"] is None
+    rig.record("A1")
+    assert core.context()["unused"] == []
+    core.set_config({"window_s": 20.0})
+    assert core.context()["unused"] == ["movimiento"] and core.context()["models"] == {}
+
+
 def test_test_recordings_never_reach_training(rig):
     for _ in range(2):
         rig.record("A1")

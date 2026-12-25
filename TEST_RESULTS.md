@@ -1,0 +1,40 @@
+# Resultados de pruebas
+
+## Pruebas físicas
+
+**Ninguna.** El sistema no se ha ejecutado todavía en el Redmi Note 11S, ni en un iPhone real, ni en la habitación.
+
+| Prueba | Resultado | Fecha | Muestra |
+|---|---|---|---|
+| Diagnóstico en el Xiaomi | Pendiente | | |
+| Ritmo real de actualización | Pendiente | | |
+| 2,4 GHz frente a 5 GHz | Pendiente | | |
+| Prueba ciega de movimiento | Pendiente | | |
+| Falsas alarmas por hora | Pendiente | | |
+| Zonas o puertas | Pendiente | | |
+| Fluidez en el iPhone | Pendiente | | |
+
+## Pruebas de software (25 de diciembre de 2026)
+
+Usan señales sintéticas que solo existen en `tests/`. **Demuestran que el código hace lo previsto, no que detecte personas.** Las señales de prueba separan movimiento y reposo mucho mejor de lo que cabe esperar en la realidad.
+
+| Prueba | Resultado |
+|---|---|
+| 94 pruebas automáticas de Python | Superadas |
+| Compilación y 3 pruebas de la app Android en GitHub Actions | Superadas |
+| Comprobación de los 15 módulos web | Superada |
+| Recorrido completo en Chromium emulando un iPhone 14: vincular, calibrar, detectar, perder la señal, detener | Superado |
+| Entrenar, informe, prueba ciega, editor, cobertura, avatares y modo horizontal | Superado |
+
+Propiedades comprobadas de forma automática:
+
+- Arranca apagado y al detener no queda ningún dato en memoria.
+- Diez minutos de señal tranquila no producen detecciones.
+- «Movimiento» no aparece hasta superar la prueba ciega, y se bloquea si cambia la configuración.
+- Las grabaciones de prueba no llegan nunca al entrenamiento.
+- Ninguna grabación se reparte entre entrenamiento y validación.
+- Con categorías sin relación con la señal, el resultado ronda el azar.
+- Una persona simulada no se absorbe como ruido ambiental.
+- Sin vincular no se accede a nada; un token de receptor no puede ver ni controlar.
+
+No probado: Safari real (se usó Chromium), consumo de batería, temperatura, sesiones de horas y MIUI.

@@ -101,6 +101,12 @@ def test_events_stream(web, token):
     conn.close()
 
 
+def test_long_empty_trial_is_a_test_recording(web, token):
+    assert web("POST", "/api/calibration/blind", {"task": "movimiento", "long": True}, token)[0] == 200
+    rec = web.core.recorder
+    assert rec["purpose"] == "prueba" and rec["seconds"] == 1800 and rec["labels"] == {"movimiento": "reposo"}
+
+
 def test_bad_requests(web, token):
     assert web("POST", "/api/config", {"port": 1}, token)[0] == 400
     assert web("POST", "/api/config", {"otra": 1}, token)[0] == 400

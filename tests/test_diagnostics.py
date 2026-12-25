@@ -40,4 +40,5 @@ def test_report_separates_queries_from_updates(tmp_path, monkeypatch):
     report = diagnostics.run_diagnostics(Config(tmp_path / "c.json"), 45, source_factory=lambda pref: source)
     assert report["signal"]["query_hz"] == pytest.approx(2, abs=0.1)
     assert 0.25 < report["signal"]["update_hz"] < 0.45
+    assert status(report["capabilities"], "Leer") == truth.UNVALIDATED  # no se ejecutó en un Android
     assert next(c for c in report["checks"] if c["id"] == "ritmo")["status"] == "aviso"

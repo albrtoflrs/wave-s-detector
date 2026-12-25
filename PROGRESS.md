@@ -1,0 +1,51 @@
+# Progreso
+
+## Estado por fases
+
+| Fase | Estado |
+|---|---|
+| 0 Investigación | Hecha. Falta la revisión del router y la versión de Android |
+| 1 Repositorio y arquitectura | Hecha |
+| 2 Diagnóstico | Programado. **Falta ejecutarlo en el Xiaomi** |
+| 3 Adquisición | Programada. Falta comprobarla en el Xiaomi |
+| 4 Servidor y conexión con iPhone | Programados. Falta comprobarlos en Safari real |
+| 5 Panel de señal | Programado |
+| 6 Procesamiento | Programado |
+| 7 Perturbaciones | Programado. Depende de la calibración real |
+| 8 Calibración | Programada. Sin grabaciones reales |
+| 9 Modelos | Programados. Sin entrenar con datos reales |
+| 10 Editor 3D | Programado |
+| 11 Visualización WiFi | Programada |
+| 12 Cobertura | Programada. Sin recorrido real |
+| 13 Puertas | Herramientas listas. Depende de experimentos |
+| 14 Zonas | Herramientas listas. Depende de experimentos |
+| 15 Seguimiento | Solo suavizado entre zonas. Trayectorias bloqueadas |
+| 16 Avatares | Biblioteca lista. Solo aparecen con zona validada |
+| 17 Varias personas y presencia quieta | Varias personas: incompatible. Presencia quieta: sin datos |
+| 18 Optimización | Calidad gráfica adaptativa. Falta medir en los dos móviles |
+| 19 Validación | Solo software |
+| 20 Versión estable | Pendiente de las pruebas físicas |
+
+## Resultados físicos reales
+
+Ninguno todavía.
+
+## Sesión del 25 de diciembre de 2026
+
+**Hecho:** versión 0.1.0 completa (ver CHANGELOG.md).
+
+**Decisiones:** servidor sin dependencias; niveles 6 a 8 bloqueados; ninguna fuente simulada en el producto; una prueba ciega es la única forma de validar una función.
+
+**Problemas encontrados y resueltos:**
+
+- Una palabra reservada de GLSL impedía dibujar las ondas esféricas.
+- Entrar directamente al editor fallaba por el orden de carga.
+- Al detener la detección se liberaba el bloqueo de reposo y el servidor podía dormirse.
+- Una variación mínima del ritmo estimado inutilizaba los modelos entrenados.
+- Si Termux:API se colgaba, cada consulta dejaba un proceso huérfano.
+
+**Pendiente de saber:** revisión del MR70X, versión de Android del Redmi, ritmo real del RSSI.
+
+## Próxima tarea
+
+Recibir el diagnóstico del Xiaomi (`~/.wavevision/diagnostico.txt` o la pantalla de Inicio) y ajustar ventana y ritmo a lo medido.

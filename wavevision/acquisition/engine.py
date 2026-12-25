@@ -76,6 +76,7 @@ class AcquisitionEngine:
 
     # -- bucles ----------------------------------------------------------
     def _poll_loop(self, source, stop) -> None:
+        failures = 0
         while not stop.is_set():
             started = self.clock()
             period = 1.0 / self.config["poll_hz"]
@@ -84,12 +85,15 @@ class AcquisitionEngine:
                 try:
                     reading, latency = timed_read(source)
                     self._accept(PRIMARY, reading, source.name, latency, stop)
+                    failures = 0
                 except SourceError as exc:
+                    failures += 1
                     with self.lock:
                         stream = self.streams.get(PRIMARY)
                         if stream and not stop.is_set():
                             stream.error(str(exc))
-            stop.wait(max(0.05, period - (self.clock() - started)))
+            # Tras varios fallos seguidos se consulta menos, para no malgastar batería.
+            stop.wait(max(0.05, period - (self.clock() - started)) if failures < 3 else 5.0)
 
     def _probe_loop(self, stop) -> None:
         while not stop.is_set():

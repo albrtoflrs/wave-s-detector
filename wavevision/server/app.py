@@ -405,9 +405,9 @@ def drop_profile(h, core, pid):
 
 @route("GET", "/api/calibration")
 def calibration(h, core):
-    pid = core.profile["id"]
+    pid, ctx = core.profile["id"], core.context()
     return {**protocol.as_dict(), "recordings": core.store.recordings(pid), "profile": core.profile,
-            "models": core.store.models(pid), "gates": core.context()["gates"],
+            "models": core.store.models(pid), "gates": ctx["gates"], "unused": ctx["unused"],
             "evaluations": core.store.evaluations(pid),
             "blind": {t: {k: v[0] for k, v in options.items()} for t, options in protocol.BLIND.items()}}
 
@@ -421,10 +421,14 @@ def record(h, core):
 @route("POST", "/api/calibration/blind")
 def blind(h, core):
     """Sortea el siguiente ensayo, equilibrando lo ya grabado. El sorteo lo hace el servidor."""
-    task = h.body().get("task")
+    data = h.body()
+    task = data.get("task")
     options = protocol.BLIND.get(task)
     if not options:
         raise ApiError(400, "Esta función no tiene prueba ciega")
+    if data.get("long") is True:  # periodo largo sin nadie: la única forma de medir falsas alarmas por hora
+        core.record("A1", "prueba", {"movimiento": "reposo"}, seconds=1800, title="Habitación vacía, 30 minutos")
+        return {"title": "Habitación vacía, 30 minutos"}
     counts = dict.fromkeys(options, 0)
     for r in core.store.recordings(core.profile["id"], "prueba", "valida"):
         if r["labels"].get(task) in counts:

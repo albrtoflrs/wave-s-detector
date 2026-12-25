@@ -140,7 +140,8 @@ def run_diagnostics(config, seconds=45.0, progress=lambda f, m: None, source_fac
     progress(1.0, "Terminado")
     update_hz = signal["update_hz"] if signal else None
     return {"created": time.time(), "info": info, "checks": checks, "signal": signal, "battery": power,
-            "capabilities": capabilities(update_hz, signal is not None)}
+            # Solo cuenta como comprobación física si se ha hecho en un Android de verdad.
+            "capabilities": capabilities(update_hz, signal is not None and model is not None)}
 
 
 def as_text(report: dict) -> str:

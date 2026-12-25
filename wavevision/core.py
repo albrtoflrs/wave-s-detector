@@ -136,6 +136,7 @@ class Core:
             "period_s": (baseline or profile)["period_s"], "sensitivity": self.config["sensitivity"],
             "adjacency": rooms.adjacency(self.room),
         }
+        ctx["unused"] = [m["task"] for m in active if m["task"] not in usable]
         # Cada función se valida por separado: reentrenar las zonas no invalida la prueba de movimiento.
         ctx["signatures"] = {
             "movimiento": bench.signature(baseline, usable.get("movimiento"), ctx["sensitivity"]),
@@ -459,7 +460,9 @@ class Core:
 
         found = [estimate_refresh([s for s in r["samples"] if s.receiver == PRIMARY])["period_s"] for r in recordings]
         found = [p for p in found if p]
-        return round(dsp.median(found), 2) if found else None
+        # Se redondea a cuartos de segundo: si no, una grabación nueva cambiaría el valor en unas
+        # centésimas y dejaría inservibles los modelos ya entrenados.
+        return max(0.25, round(dsp.median(found) * 4) / 4) if found else None
 
     def rebuild_baseline(self, pid) -> dict | None:
         recs = self.store.recordings(pid, "entrenar", "valida", with_data=True)

@@ -12,6 +12,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from ..proc import run
+
 
 class SourceError(RuntimeError):
     """La fuente no ha podido entregar una medición."""
@@ -60,18 +62,16 @@ class TermuxSource:
 
     def read(self) -> dict:
         try:
-            done = subprocess.run(
-                [self.command], capture_output=True, text=True, timeout=self.timeout, check=False
-            )
+            status, out, err = run([self.command], self.timeout)
         except FileNotFoundError as exc:
             raise SourceError("termux-wifi-connectioninfo no está instalado") from exc
         except subprocess.TimeoutExpired as exc:
             raise SourceError(
                 "Termux:API no responde. Comprueba que la app Termux:API está instalada y abierta una vez"
             ) from exc
-        if done.returncode != 0 or not done.stdout.strip():
-            raise SourceError((done.stderr.strip() or "Termux:API no devolvió datos")[:200])
-        return parse_termux(done.stdout)
+        if status != 0 or not out.strip():
+            raise SourceError((err.strip() or "Termux:API no devolvió datos")[:200])
+        return parse_termux(out)
 
 
 _PROC_LINE = re.compile(r"^\s*(\w+):\s+\S+\s+(-?\d+)\.?\s+(-?\d+)\.?\s+(-?\d+)")
@@ -129,13 +129,10 @@ def ping_once(address: str, timeout_s: int = 1) -> float | None:
     if not binary or not address:
         return None
     try:
-        done = subprocess.run(
-            [binary, "-n", "-c", "1", "-W", str(timeout_s), address],
-            capture_output=True, text=True, timeout=timeout_s + 1.5, check=False,
-        )
+        _, out, _ = run([binary, "-n", "-c", "1", "-W", str(timeout_s), address], timeout_s + 1.5)
     except (OSError, subprocess.TimeoutExpired):
         return None
-    match = _RTT.search(done.stdout)
+    match = _RTT.search(out)
     return float(match.group(1)) if match else None
 
 

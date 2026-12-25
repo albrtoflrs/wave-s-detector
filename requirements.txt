@@ -1,0 +1,2 @@
+# WaveVision 3D no necesita ningún paquete externo: solo Python 3.10 o posterior.
+# Motivo: FastAPI depende de pydantic-core, que en Termux hay que compilar con Rust.

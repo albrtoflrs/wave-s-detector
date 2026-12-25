@@ -1,0 +1,26 @@
+# Datos personales y secretos: nunca en el repositorio
+.wavevision/
+*.db
+*.db-wal
+*.db-shm
+codigo.txt
+diagnostico.txt
+wavevision-*.json
+.env
+*.keystore
+*.jks
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+
+node_modules/

@@ -28,7 +28,7 @@
 
 ## Resultados físicos reales
 
-Ninguno todavía.
+Instalación en el Xiaomi, conexión del iPhone y primera calibración de habitación vacía, comunicadas por el usuario. Sin cifras todavía.
 
 ## Sesión del 25 de diciembre de 2026
 
@@ -58,6 +58,6 @@ Ninguno todavía.
 
 ## Próxima tarea
 
-El usuario debe confirmar qué puerta es cada una y dónde están el router y el Xiaomi.
+Recibir el informe del diagnóstico. El usuario sigue con la prueba en vivo, las 5 repeticiones por categoría, el entrenamiento y la prueba ciega.
 
 Recibir el diagnóstico del Xiaomi (`~/.wavevision/diagnostico.txt` o la pantalla de Inicio) y ajustar ventana y ritmo a lo medido.

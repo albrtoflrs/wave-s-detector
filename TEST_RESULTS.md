@@ -2,11 +2,11 @@
 
 ## Pruebas físicas
 
-**Ninguna.** El sistema no se ha ejecutado todavía en el Redmi Note 11S, ni en un iPhone real, ni en la habitación.
+**Todavía no hay ninguna medida de detección.** Según el usuario, el sistema ya se instala en el Redmi Note 11S, se abre en Safari en un iPhone 14 Pro Max y ha completado una grabación de habitación vacía. No se han recibido aún los datos del diagnóstico.
 
 | Prueba | Resultado | Fecha | Muestra |
 |---|---|---|---|
-| Diagnóstico en el Xiaomi | Pendiente | | |
+| Diagnóstico en el Xiaomi | Ejecutado por el usuario. Informe sin recibir | 25/12/2026 | 1 |
 | Ritmo real de actualización | Pendiente | | |
 | 2,4 GHz frente a 5 GHz | Pendiente | | |
 | Prueba ciega de movimiento | Pendiente | | |

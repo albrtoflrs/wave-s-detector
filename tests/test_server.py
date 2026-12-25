@@ -79,6 +79,7 @@ def test_receiver_token_only_ingests(web, token):
     assert web("GET", "/api/state", token=rx)[0] == 403 and web("POST", "/api/wipe", {"confirm": "BORRAR"}, rx)[0] == 403
     sample = {"receiver": "iphone", "rssi": "-61", "source": "atajos"}
     assert web("POST", "/api/ingest", sample, rx)[1] == {"active": False}
+    assert web("GET", "/api/ingest", token=rx)[1] == {"active": False}
     web("POST", "/api/control", {"action": "iniciar"}, token)
     assert web("POST", "/api/ingest", sample, rx)[1] == {"active": True}
     assert "iphone" in web("GET", "/api/state", token=token)[1]["acquisition"]["receivers"]

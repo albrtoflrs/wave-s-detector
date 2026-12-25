@@ -248,6 +248,12 @@ def receiver_token(h, core):
     return {"token": core.auth.issue_receiver(h.body().get("label") or "Receptor")}
 
 
+@route("GET", "/api/ingest", "receptor")
+def ingest_status(h, core):
+    """Un receptor pregunta si debe medir. Mientras la detección esté apagada, no lee nada."""
+    return {"active": core.mode != "off" and not core.engine.paused}
+
+
 @route("POST", "/api/ingest", "receptor")
 def ingest(h, core):
     data = h.body()

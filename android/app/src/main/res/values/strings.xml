@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WaveVision Sensor</string>
+    <string name="intro">Lee la intensidad WiFi de este móvil y la envía a WaveVision 3D dentro de tu red. Solo mide mientras la detección está encendida.</string>
+    <string name="server">Dirección del servidor</string>
+    <string name="receiver">Nombre del receptor</string>
+    <string name="code">Código de vinculación</string>
+    <string name="pair">Vincular</string>
+    <string name="start">Activar sensor</string>
+    <string name="stop">Desactivar sensor</string>
+    <string name="paired">Vinculado.</string>
+    <string name="not_paired">Sin vincular. Escribe el código que muestra Termux.</string>
+    <string name="bad_server">La dirección debe ser de tu red local, por ejemplo 127.0.0.1:8080</string>
+    <string name="bad_receiver">El nombre solo puede tener letras minúsculas, números, guiones y 24 caracteres como máximo.</string>
+    <string name="bad_code">Código incorrecto o caducado.</string>
+    <string name="channel">Sensor activo</string>
+    <string name="status_off">Sensor desactivado.</string>
+    <string name="status_waiting">Esperando: la detección está apagada.</string>
+    <string name="status_measuring">Midiendo: %1$d dBm. %2$d lecturas enviadas.</string>
+    <string name="status_no_wifi">Sin conexión WiFi.</string>
+    <string name="status_error">Sin respuesta del servidor. ¿Está Termux en marcha?</string>
+    <string name="status_unpaired">La vinculación ha caducado. Vuelve a vincular.</string>
+</resources>

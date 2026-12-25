@@ -7,6 +7,7 @@
 | Prueba | Resultado | Fecha | Muestra |
 |---|---|---|---|
 | Diagnóstico en el Xiaomi | Ejecutado por el usuario. Informe sin recibir | 25/12/2026 | 1 |
+| Reacción al entrar en la habitación | El usuario comunica «Perturbación detectada» al entrar. Observación suelta: no mide aciertos ni falsas alarmas | 25/12/2026 | 1 |
 | Ritmo real de actualización | Pendiente | | |
 | 2,4 GHz frente a 5 GHz | Pendiente | | |
 | Prueba ciega de movimiento | Pendiente | | |

@@ -28,7 +28,7 @@
 
 ## Resultados físicos reales
 
-Instalación en el Xiaomi, conexión del iPhone y primera calibración de habitación vacía, comunicadas por el usuario. Sin cifras todavía.
+Instalación en el Xiaomi, conexión del iPhone y primera calibración de habitación vacía, comunicadas por el usuario. Primera «Perturbación detectada» al entrar en la habitación (una observación). Sin cifras todavía.
 
 ## Sesión del 25 de diciembre de 2026
 

@@ -13,7 +13,7 @@
 | Falsas alarmas por hora | Pendiente | | |
 | Zonas o puertas | Pendiente | | |
 | Fluidez en el iPhone | Pendiente | | |
-| Importar un escaneo LiDAR real | Pendiente | | |
+| Importar un escaneo LiDAR real | Leído en el entorno de desarrollo: 4 paredes y 3 huecos, con la misma superficie que indica la app. Falta comprobar las medidas con cinta | 25/12/2026 | 1 archivo |
 
 ## Pruebas de software (25 de diciembre de 2026)
 
@@ -21,7 +21,7 @@ Usan señales sintéticas que solo existen en `tests/`. **Demuestran que el cód
 
 | Prueba | Resultado |
 |---|---|
-| 118 pruebas automáticas de Python | Superadas |
+| 123 pruebas automáticas de Python | Superadas |
 | Importar un escaneo RoomPlan sintético, girado y en seis variantes de formato | Superado |
 | Compilación y 3 pruebas de la app Android en GitHub Actions | Superadas |
 | Comprobación de los 15 módulos web | Superada |

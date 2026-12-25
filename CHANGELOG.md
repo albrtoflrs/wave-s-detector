@@ -2,7 +2,7 @@
 
 ## 0.2.0 (25 de diciembre de 2026)
 
-- El Editor 3D importa escaneos LiDAR del iPhone (RoomPlan en JSON): paredes, puertas, ventanas y muebles. Probado solo con escaneos sintéticos.
+- El Editor 3D importa escaneos LiDAR del iPhone (RoomPlan en JSON): paredes, puertas, ventanas y muebles. Lee también el plano por líneas de la app usada por el usuario, comprobado con un archivo real.
 
 ## 0.1.0 (25 de diciembre de 2026)
 

@@ -97,3 +97,30 @@ def test_missing_walls_fall_back_to_a_rectangle():
     data["walls"] = [data["walls"][0], data["walls"][2]]
     room, notes = roomplan.convert(data, default_room())
     assert (room["width"], room["length"]) == pytest.approx((4, 5), abs=0.02) and any("Forma" in n for n in notes)
+
+
+GAPS = {"doors": [(0, 1.0, 0.9, 2.0, 0)], "openings": [(1, 3.0, 0.8, 2.5, 0), (2, 3.2, 0.7, 2.0, 0)], "windows": [(3, 2.0, 1.2, 1.1, 1.0)]}
+
+
+@pytest.mark.parametrize("options", [{}, {"turn": 1.93, "shift": (2, -1)}, {"turn": -0.6, "unit": "ft"}, {"turn": 3.0, "centers": False}])
+def test_line_plan(options):
+    room, notes = roomplan.convert(scan.make_lines(RECT, **GAPS, **options), default_room())
+    assert sorted((room["width"], room["length"])) == pytest.approx([4, 5], abs=0.02) and room["height"] == 2.5
+    doors = [by(room, f"Puerta {n}") for n in (1, 2, 3)]
+    straight = [(1.0, 0), (4, 3.0), (0.8, 5)]
+    for (i, a), (j, b) in (((0, doors[0]), (1, doors[1])), ((1, doors[1]), (2, doors[2])), ((0, doors[0]), (2, doors[2]))):
+        assert math.dist((a["x"], a["y"]), (b["x"], b["y"])) == pytest.approx(math.dist(straight[i], straight[j]), abs=0.02)
+    assert handed(room) == pytest.approx((4 - 1.0) * (5 - 0) - (0.8 - 1.0) * (3.0 - 0), abs=0.3)  # mismo sentido: no está en espejo
+    assert [d["w"] for d in doors] == pytest.approx([0.9, 0.8, 0.7], abs=0.01)
+    assert by(room, "Ventana")["z"] == pytest.approx(1.0, abs=0.01)
+    assert any("no trae muebles" in n for n in notes)
+    assert "x" * 100 not in json.dumps(room)  # las fotos no pasan
+
+
+def test_line_plan_with_broken_parts():
+    data = scan.make_lines(RECT, **GAPS)
+    data["rooms"][0]["walls"].append({"id": "mala", "startPoint": None, "endPoint": {"x": "a"}})
+    data["rooms"][0]["doors"].append({"wallID": "no_existe"})
+    data["rooms"][0]["floorPolygon"] = None
+    room, _ = roomplan.convert(data, default_room())
+    assert len(room["floor"]) == 4 and sum(o["kind"] == "puerta" for o in room["objects"]) == 3

@@ -161,7 +161,8 @@ export default function editor(root) {
     const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: act(async () => {
       const text = await file.files[0].text();
       let value;
-      try { value = JSON.parse(text); } catch { throw new Error('El archivo no es un JSON válido.'); }
+      // Las fotos incrustadas que añaden algunas apps se quitan aquí: no salen del iPhone.
+      try { value = JSON.parse(text, (key, v) => (typeof v === 'string' && v.length > 2000 ? undefined : v)); } catch { throw new Error('El archivo no es un JSON válido.'); }
       if (Array.isArray(value)) value = { rooms: value };
       const { room: clean, notes, scan } = await api('room/validate', value);
       open(clean);

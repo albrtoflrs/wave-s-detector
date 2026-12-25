@@ -54,8 +54,10 @@ Ninguno todavía.
 
 **Primer uso real en el Xiaomi:** al instalar git sin actualizar antes Termux, git falló con «CANNOT LINK EXECUTABLE … libcrypto.so.4». Corregidos README e `install.sh`: primero se actualiza todo Termux.
 
+**Escaneo real recibido:** la app exporta un plano por líneas (paredes con inicio y final, huecos sobre su pared), no el JSON de Apple. Añadido a `roomplan.py`. Orientación comprobada con las cuatro posiciones de cámara del propio archivo: y = +Z, sin espejo. No trae muebles. Incluye fotos de las paredes y altitud: el iPhone descarta las fotos antes de enviar y el resto se ignora. El archivo no está en el repositorio ni debe estarlo.
+
 ## Próxima tarea
 
-Recibir el escaneo de la habitación y comprobar la importación.
+El usuario debe confirmar qué puerta es cada una y dónde están el router y el Xiaomi.
 
 Recibir el diagnóstico del Xiaomi (`~/.wavevision/diagnostico.txt` o la pantalla de Inicio) y ajustar ventana y ritmo a lo medido.

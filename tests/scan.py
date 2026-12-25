@@ -32,3 +32,30 @@ def make(outline, doors=(), windows=(), objects=(), turn=0.0, shift=(0.0, 0.0), 
         out["floors"] = [{"category": {"floor": {}}, "confidence": {"high": {}}, "dimensions": [4, 5, 0], "transform": flat,
                           "polygonCorners": [[x, y, 0] for x, y in outline]}]
     return out
+
+
+def make_lines(outline, doors=(), openings=(), windows=(), turn=0.0, shift=(0.0, 0.0), height=2.5, unit="m", centers=True):
+    """Plano por líneas. Los huecos se dan como (índice de pared, distancia al centro, ancho, alto, umbral)."""
+    c, s, k = math.cos(turn), math.sin(turn), {"m": 1.0, "ft": 0.3048}[unit]
+
+    def point(p):
+        return {"id": "p", "x": (p[0] * c - p[1] * s + shift[0]) / k, "y": (p[0] * s + p[1] * c + shift[1]) / k}
+
+    sides = list(zip(outline, outline[1:] + outline[:1]))
+    walls = [{"id": f"w{i}", "startPoint": point(a), "endPoint": point(b), "height": height / k, "length": math.dist(a, b) / k, "thickness": None}
+             for i, (a, b) in enumerate(sides)]
+
+    def gaps(items):
+        out = []
+        for i, along, width, tall, sill in items:
+            a, b = sides[i]
+            t = along / math.dist(a, b)
+            gap = {"id": "g", "wallID": f"w{i}", "offsetFromWallStart": along / k, "width": width / k, "height": tall / k, "sillHeight": sill / k}
+            if centers:
+                gap["centerPoint"] = point((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+            out.append(gap)
+        return out
+
+    room = {"kind": "room", "walls": walls, "doors": gaps(doors), "openings": gaps(openings), "windows": gaps(windows),
+            "floorPolygon": {"points": [point(p) for p in outline]}}
+    return {"schemaVersion": 1, "units": {"length": unit}, "rooms": [room], "wallPhotos": [{"jpeg": "x" * 5000}]}

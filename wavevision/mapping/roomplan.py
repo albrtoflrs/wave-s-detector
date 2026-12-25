@@ -1,8 +1,12 @@
 """Convierte un escaneo LiDAR de iPhone (RoomPlan de Apple, exportado en JSON) al plano editable.
 
 El escaneo solo sirve para dibujar la habitación: no participa en la detección. El formato exacto
-depende de la app que exporta, así que se aceptan las variantes conocidas y se rechaza el resto.
-Ejes de RoomPlan: metros, Y hacia arriba. Aquí x = X, y = Z, z = altura.
+depende de la app que exporta, así que se aceptan las variantes conocidas y se rechaza el resto:
+
+- RoomPlan de Apple: cada elemento con medidas y matriz 4×4. Metros, Y hacia arriba.
+- Plano por líneas: paredes con punto inicial y final, y puertas situadas sobre su pared.
+
+Aquí x = X, y = Z, z = altura. Las fotos y la ubicación que puedan venir en el archivo se ignoran.
 """
 
 from __future__ import annotations
@@ -19,6 +23,7 @@ FURNITURE = {
     "bathtub": ("mueble", "Bañera"), "fireplace": ("mueble", "Chimenea"), "stairs": ("mueble", "Escaleras"),
 }
 SURFACES = ("walls", "doors", "windows", "openings", "floors")
+UNITS = {"m": 1.0, "cm": 0.01, "mm": 0.001, "ft": 0.3048, "in": 0.0254}
 
 
 def _find_rooms(node, depth=0) -> list[dict]:
@@ -40,6 +45,52 @@ def _find_rooms(node, depth=0) -> list[dict]:
     if isinstance(node, list):
         return [room for child in node if isinstance(child, (dict, list)) for room in _find_rooms(child, depth + 1)]
     return []
+
+
+def _point(value, scale):
+    try:
+        x, y = float(value["x"]) * scale, float(value["y"]) * scale
+    except (KeyError, TypeError, ValueError):
+        return None
+    return (x, y) if math.isfinite(x) and math.isfinite(y) else None
+
+
+def _from_lines(room: dict, scale: float) -> dict:
+    """Traduce el plano por líneas al formato de matrices, para que todo siga un único camino."""
+
+    def size(item, key, default=0.0):
+        value = item.get(key)
+        return float(value) * scale if isinstance(value, (int, float)) and not isinstance(value, bool) else default
+
+    def piece(category, x, y, angle, width, height, sill=0.0):
+        c, s = math.cos(angle), math.sin(angle)
+        return {"category": category, "dimensions": [width, height, 0.0],
+                "transform": [c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, x, sill + height / 2, y, 1]}
+
+    lines, out = {}, {name: [] for name in SURFACES}
+    for wall in room["walls"]:
+        if not isinstance(wall, dict):
+            continue
+        a, b = _point(wall.get("startPoint"), scale), _point(wall.get("endPoint"), scale)
+        if a is None or b is None or math.dist(a, b) < 0.05:
+            continue
+        angle = math.atan2(b[1] - a[1], b[0] - a[0])
+        lines[wall.get("id")] = (a, angle)
+        out["walls"].append(piece("wall", (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, angle, math.dist(a, b), size(wall, "height", 2.5)))
+    for group in ("doors", "windows", "openings"):
+        for item in room.get(group) if isinstance(room.get(group), list) else []:
+            if not isinstance(item, dict) or item.get("wallID") not in lines:
+                continue
+            start, angle = lines[item["wallID"]]
+            along = size(item, "offsetFromWallStart")  # distancia al centro del hueco
+            x, y = _point(item.get("centerPoint"), scale) or (start[0] + math.cos(angle) * along, start[1] + math.sin(angle) * along)
+            out[group].append(piece(group[:-1], x, y, angle, size(item, "width", 0.8), size(item, "height", 2.0), size(item, "sillHeight")))
+    polygon = room.get("floorPolygon")
+    corners = [_point(p, scale) for p in (polygon.get("points") or [] if isinstance(polygon, dict) else [])]
+    if len(corners) >= 3 and all(corners):
+        out["floors"] = [{"category": "floor", "dimensions": [0, 0, 0], "transform": [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1],
+                          "polygonCorners": [[x, y, 0] for x, y in corners]}]
+    return {**out, "objects": room.get("objects")}
 
 
 def _category(item) -> str:
@@ -163,6 +214,9 @@ def convert(data, current: dict) -> tuple[dict, list[str]]:
     if not found:
         raise RoomError("Este archivo no es una habitación de WaveVision ni un escaneo que sepa leer")
     scan = max(found, key=lambda r: len(r["walls"]))
+    if any(isinstance(w, dict) and "startPoint" in w for w in scan["walls"]):
+        units = data.get("units") if isinstance(data, dict) else None
+        scan = _from_lines(scan, UNITS.get(units.get("length") if isinstance(units, dict) else "m", 1.0))
     walls = _pieces(scan.get("walls"))
     if len(walls) < 2:
         raise RoomError("El escaneo no contiene paredes con medidas")
@@ -235,6 +289,8 @@ def convert(data, current: dict) -> tuple[dict, list[str]]:
     doors = sum(o["kind"] == "puerta" for o in objects)
     notes.append(f"Medidas del escaneo: {width:.2f} × {length:.2f} m, {doors} {'puerta' if doors == 1 else 'puertas'}. Compruébalas con una cinta métrica.".replace(".", ",", 2))
     notes.append("Coloca el router y el Xiaomi en su sitio: el escaneo no sabe dónde están.")
+    if not any(o["kind"] not in ("router", "xiaomi", "puerta", "ventana") for o in objects):
+        notes.append("El archivo no trae muebles: ponlos con «Añadir».")
     if doubtful:
         notes.append(f"{doubtful} {'objeto dudoso' if doubtful == 1 else 'objetos dudosos'} según el propio escáner. Revísalos.")
     room = validate({

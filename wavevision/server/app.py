@@ -10,7 +10,6 @@ import ipaddress
 import json
 import mimetypes
 import queue
-import secrets
 import re
 import threading
 import time
@@ -413,6 +412,7 @@ def calibration(h, core):
     pid, ctx = core.profile["id"], core.context()
     return {**protocol.as_dict(), "recordings": core.store.recordings(pid), "profile": core.profile,
             "models": core.store.models(pid), "gates": ctx["gates"], "unused": ctx["unused"],
+            "missing": {purpose: core._missing(purpose) for purpose in ("entrenar", "prueba")},
             "evaluations": core.store.evaluations(pid),
             "blind": {t: {k: v[0] for k, v in options.items()} for t, options in protocol.BLIND.items()}}
 
@@ -434,18 +434,18 @@ def blind(h, core):
     if data.get("long") is True:  # periodo largo sin nadie: la única forma de medir falsas alarmas por hora
         core.record("A1", "prueba", {"movimiento": "reposo"}, seconds=1800, title="Habitación vacía, 30 minutos")
         return {"title": "Habitación vacía, 30 minutos"}
-    counts = dict.fromkeys(options, 0)
-    for r in core.store.recordings(core.profile["id"], "prueba", "valida"):
-        if r["labels"].get(task) in counts:
-            counts[r["labels"][task]] += 1
-    low = min(counts.values())
-    label = secrets.choice([c for c, n in counts.items() if n <= low + 2])
+    label, counts = core.draw_blind(task)
     title, exercise = options[label]
     labels = {task: label}
     if task != "movimiento":
         labels["movimiento"] = "movimiento"
     core.record(exercise, "prueba", labels, seconds=45, title=title)
     return {"title": title, "counts": counts}
+
+
+@route("POST", "/api/calibration/auto")
+def auto(h, core):
+    return core.start_sequence(h.body().get("purpose"))
 
 
 @route("POST", "/api/calibration/cancel")

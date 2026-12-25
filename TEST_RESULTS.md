@@ -22,7 +22,7 @@ Usan señales sintéticas que solo existen en `tests/`. **Demuestran que el cód
 
 | Prueba | Resultado |
 |---|---|
-| 123 pruebas automáticas de Python | Superadas |
+| 125 pruebas automáticas de Python | Superadas |
 | Importar un escaneo RoomPlan sintético, girado y en seis variantes de formato | Superado |
 | Compilación y 3 pruebas de la app Android en GitHub Actions | Superadas |
 | Comprobación de los 15 módulos web | Superada |

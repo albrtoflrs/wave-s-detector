@@ -56,6 +56,8 @@ Instalación en el Xiaomi, conexión del iPhone y primera calibración de habita
 
 **Escaneo real recibido:** la app exporta un plano por líneas (paredes con inicio y final, huecos sobre su pared), no el JSON de Apple. Añadido a `roomplan.py`. Orientación comprobada con las cuatro posiciones de cámara del propio archivo: y = +Z, sin espejo. No trae muebles. Incluye fotos de las paredes y altitud: el iPhone descarta las fotos antes de enviar y el resto se ignora. El archivo no está en el repositorio ni debe estarlo.
 
+**Quejas del usuario tras unas 30 grabaciones:** demasiados pasos manuales, y al entrar una segunda vez el monitor siguió en «señal estable». Añadido el modo automático. El fallo de detección sigue sin diagnosticar: faltan la captura del Laboratorio (intensidad y ritmo) y el informe. El Xiaomi está en el lado opuesto al router.
+
 ## Próxima tarea
 
 Recibir el informe del diagnóstico. El usuario sigue con la prueba en vivo, las 5 repeticiones por categoría, el entrenamiento y la prueba ciega.

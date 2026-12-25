@@ -17,8 +17,16 @@ const beep = (freq, ms) => {
 // iOS solo permite sonido si se activa dentro de una pulsación.
 const unlockAudio = () => { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); };
 
+const speak = (text) => {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const phrase = new SpeechSynthesisUtterance(text);
+  phrase.lang = 'es-ES';
+  window.speechSynthesis.speak(phrase);
+};
+
 export default function calibrate(root) {
-  let data = null, tab = 'pilot', overlay = null, lastTick = null;
+  let data = null, tab = 'pilot', overlay = null, lastTick = null, spoken = null, auto = false;
   const body = h('div');
   const tabs = h('div.pestanas', { role: 'tablist' }, [['pilot', 'Ejercicios'], ['train', 'Entrenar'], ['blind', 'Prueba'], ['data', 'Datos']].map(([id, name]) =>
     h('button', { role: 'tab', 'data-id': id, onclick: () => { tab = id; draw(); } }, name)));
@@ -38,6 +46,18 @@ export default function calibrate(root) {
     await api('calibration/record', { exercise: exercise.id, consent });
   });
 
+  // Encadena lo que falta. La voz y los pitidos permiten hacerlo sin mirar la pantalla.
+  const autoPanel = (purpose, text) => {
+    const missing = data.missing[purpose], total = missing.reposo + missing.movimiento;
+    const minutes = Math.ceil((missing.reposo * (purpose === 'prueba' ? 65 : 80) + missing.movimiento * (purpose === 'prueba' ? 57 : 42)) / 60);
+    const ready = purpose === 'entrenar' || data.profile.baseline;
+    return h('section.panel.principal-inicio', {}, h('h2', {}, 'Modo automático'), h('p.suave', {}, text),
+      h('p', {}, total ? `Faltan ${total} grabaciones, unos ${minutes} minutos.` : 'No falta ninguna grabación.'),
+      h('button.boton.principal', { disabled: !ready || store.state?.job?.running, onclick: act(async () => { unlockAudio(); speak('Empezamos'); auto = true; await api('calibration/auto', { purpose }); }) },
+        icon('iniciar', 18), total ? 'Empezar' : purpose === 'entrenar' ? 'Entrenar ya' : 'Evaluar ya'),
+      h('p.nota', {}, 'Sube el volumen y evita que el iPhone se bloquee: Ajustes, Pantalla y brillo, Bloqueo automático.'));
+  };
+
   const exerciseRow = (e) => h('li.ejercicio', {}, h('div', {}, h('strong', {}, e.title), h('p', {}, e.how),
     h('small', {}, `${duration(e.seconds)} de grabación`, e.countdown > 5 ? `, ${e.countdown} s para prepararte` : '')),
   h('div.contador', { 'data-listo': count(e.id) >= 5 }, h('b', {}, count(e.id)), h('button.icono.grabar', { onclick: record(e), 'aria-label': `Grabar: ${e.title}` }, icon('iniciar', 20))));
@@ -48,6 +68,7 @@ export default function calibrate(root) {
     fill(body, h('section.panel', {}, h('h2', {}, 'Referencia de habitación vacía'), base
       ? h('p', {}, h('span.etiqueta.bien', {}, icon('ok', 13), 'Calibrada'), ` ${base.recordings} ${base.recordings === 1 ? 'grabación' : 'grabaciones'} en ${bandName(base.band)}. Ventana de ${num(base.window_s)} s.`)
       : h('p.suave', {}, 'Todavía no hay referencia. Empieza por «Habitación vacía (inicial)».')),
+    autoPanel('entrenar', 'Una voz te dice cuándo salir y cuándo caminar. Al terminar, entrena solo.'),
     h('section.panel', {}, h('h2', {}, 'Prueba piloto'), h('p.suave', {}, 'Haz entre 5 y 10 repeticiones de cada una antes de seguir. Si no se aprecian diferencias, no merece la pena grabar cientos.'),
       h('ul.ejercicios', {}, pilots.map(exerciseRow))),
     Object.entries(data.modules).map(([id, name]) => {
@@ -99,6 +120,7 @@ export default function calibrate(root) {
 
   function drawBlind() {
     fill(body, h('section.panel', {}, h('h2', {}, 'Prueba ciega'), h('p.suave', {}, 'El sistema sortea qué hacer en cada ensayo. Esas grabaciones no se usan nunca para entrenar. Después se comprueba cuántas acierta: es la única medida que activa las funciones.')),
+      autoPanel('prueba', 'Encadena los 20 ensayos de movimiento y, al terminar, los evalúa. Una voz te dice qué hacer en cada uno.'),
       Object.entries(data.blind).map(([id, options]) => {
         const gate = data.gates[id], last = data.evaluations.find((e) => e.task === id);
         const done = Object.fromEntries(Object.keys(options).map((k) => [k, data.recordings.filter((r) => r.purpose === 'prueba' && r.status === 'valida' && r.labels[id] === k).length]));
@@ -161,7 +183,7 @@ export default function calibrate(root) {
     if (!rec) {
       overlay?.remove();
       overlay = null;
-      lastTick = null;
+      lastTick = spoken = null;
       return;
     }
     if (!overlay) {
@@ -172,13 +194,17 @@ export default function calibrate(root) {
     const exercise = data?.exercises.find((e) => e.id === rec.exercise);
     const left = Math.ceil(waiting ? rec.waiting : rec.seconds - rec.elapsed);
     const key = `${waiting}${left}`;
+    if (rec.sequence && waiting && spoken !== rec.sequence.done) {
+      spoken = rec.sequence.done;
+      speak(rec.label === 'reposo' ? 'Sal de la habitación' : 'Entra y camina sin parar');
+    }
     if (key !== lastTick) {
       if (waiting && left <= 3) beep(660, 120);
       if (!waiting && lastTick?.startsWith('true')) beep(990, 500);
       lastTick = key;
     }
     const ring = `conic-gradient(${waiting ? '#FFAA00' : '#00E5FF'} ${(waiting ? 1 : rec.elapsed / rec.seconds) * 360}deg, rgba(143,163,192,.18) 0)`;
-    fill(overlay, h('small', {}, rec.purpose === 'prueba' ? 'Ensayo ciego' : waiting ? 'Prepárate' : 'Grabando'), h('h2', {}, rec.title), h('p', {}, rec.purpose === 'prueba' ? '' : exercise?.how),
+    fill(overlay, h('small', {}, (rec.purpose === 'prueba' ? 'Ensayo ciego' : waiting ? 'Prepárate' : 'Grabando') + (rec.sequence ? `, ${rec.sequence.done + 1} de ${rec.sequence.total}` : '')), h('h2', {}, rec.title), h('p', {}, rec.purpose === 'prueba' ? '' : exercise?.how),
       h('div.aro', { style: `background:${ring}` }, h('div', {}, h('strong', {}, left > 99 ? duration(left) : left), h('span', {}, waiting ? 'para empezar' : 'segundos'))),
       h('p.suave', {}, `${rec.samples} lecturas reales`), h('button.boton', { onclick: act(() => api('calibration/cancel', {})) }, 'Cancelar'));
   }
@@ -187,11 +213,12 @@ export default function calibrate(root) {
     on('estado', (state) => { drawOverlay(state); if (tab === 'train' && state.job?.running && data) drawTrain(); }),
     on('grabacion', (r) => {
       beep(r.status === 'valida' ? 1320 : 330, 700);
+      if (r.auto && r.status === 'valida') return;
       if (r.status === 'valida') toast('Grabación guardada.', 'ok');
       else toast(`Grabación descartada: ${r.quality.problems.join('; ')}.`, 'error');
       load().catch(() => {});
     }),
-    on('trabajo', (job) => { toast(job.error || `${job.name}: terminado.`, job.error ? 'error' : 'ok'); load().catch(() => {}); }),
+    on('trabajo', (job) => { if (auto) { speak(job.error ? 'Ha habido un problema' : 'Hemos terminado'); auto = false; } toast(job.error || `${job.name}: terminado.`, job.error ? 'error' : 'ok'); load().catch(() => {}); }),
   ];
   load().catch((e) => toast(e.message, 'error'));
   if (store.state) drawOverlay(store.state);

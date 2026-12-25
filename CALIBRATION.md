@@ -9,6 +9,10 @@ Tiempo orientativo: 15 minutos para el primer resultado, y alrededor de una hora
 3. Haz el diagnóstico caminando cerca. Apunta el «ritmo real».
 4. Ajusta la habitación en el Editor 3D.
 
+## La vía rápida: modo automático
+
+En **Calibrar → Ejercicios**, pulsa **Empezar** en «Modo automático». Una voz dice cuándo salir y cuándo caminar, encadena solo las grabaciones que faltan (5 de habitación vacía y 10 caminando) y al final entrena. En **Prueba** hay otro igual para los 20 ensayos ciegos. Las fases siguientes explican lo mismo paso a paso.
+
 ## Fase 1: referencia
 
 **Habitación vacía (inicial).** Tienes 30 segundos para salir y dura 2 minutos. Repítela 5 veces, a ser posible en momentos distintos del día.

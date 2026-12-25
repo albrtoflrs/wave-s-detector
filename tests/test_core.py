@@ -139,6 +139,53 @@ def test_new_empty_recording_keeps_trained_models_usable(rig):
     assert core.context()["unused"] == ["movimiento"] and core.context()["models"] == {}
 
 
+def run_sequence(rig, limit=80):
+    """Hace lo que pide el modo automático hasta que deja de grabar."""
+    seen = []
+    while rig.core.mode == "record" and len(seen) < limit:
+        rec = rig.core.recorder
+        seen.append((rec["purpose"], rec["labels"]["movimiento"]))
+        while rig.core.recorder is rec:
+            rig.play(rec["labels"]["movimiento"], 1)
+    return seen
+
+
+def test_automatic_mode_records_what_is_missing_then_trains_and_tests(rig):
+    core = rig.core
+    rig.record("A1")
+    rig.record("E5")
+    assert core.start_sequence("entrenar") == {"total": 13}
+    seen = run_sequence(rig)
+    assert len(seen) == 13 and seen.count(("entrenar", "reposo")) == 4
+    assert [a for a, b in zip(seen, seen[1:]) if a == b == ("entrenar", "reposo")] == []  # alternadas
+    assert rig.job()["error"] is None and core.sequence is None
+    assert core.store.models(core.profile["id"])[0]["task"] == "movimiento"
+
+    core.start_sequence("prueba")
+    seen = run_sequence(rig)
+    assert seen.count(("prueba", "reposo")) == seen.count(("prueba", "movimiento")) == 10
+    assert rig.job()["error"] is None
+    assert core.store.evaluations(core.profile["id"])[0]["result"]["n"] == 20
+
+
+def test_automatic_mode_can_be_cancelled_and_gives_up(rig):
+    core = rig.core
+    with pytest.raises(ValueError):
+        core.start_sequence("prueba")  # sin referencia
+    core.start_sequence("entrenar")
+    assert core.state()["recording"]["sequence"] == {"done": 0, "total": 15}
+    core.cancel_recording()
+    rig.play("reposo", 60)
+    assert core.sequence is None and core.mode == "off"
+
+    core.start_sequence("entrenar")
+    for _ in range(600):  # sin ninguna señal: se descartan todas
+        rig.now += 1
+        core.tick()
+    assert core.mode == "off" and "tres grabaciones" in core.state()["notice"]
+    assert len(core.store.recordings(status="descartada")) == 3
+
+
 def test_test_recordings_never_reach_training(rig):
     for _ in range(2):
         rig.record("A1")

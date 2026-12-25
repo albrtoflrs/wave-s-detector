@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import queue
+import secrets
 import threading
 import time
 
@@ -26,6 +27,9 @@ from .signal.features import adaptive_window, recording_windows
 
 TICK_S = 1.0
 HISTORY_LIMIT_S = 4 * 3600
+AUTO_TARGET = {"entrenar": {"reposo": 5, "movimiento": 10}, "prueba": {"reposo": 10, "movimiento": 10}}
+AUTO_COUNTDOWN = {"reposo": 20, "movimiento": 12}  # tiempo para salir o entrar sin tocar el iPhone
+AUTO_MAX_DISCARDS = 3
 
 
 class Busy(RuntimeError):
@@ -86,6 +90,9 @@ class Core:
         self.control = threading.RLock()  # serializa encender y apagar
         self.mode = "off"  # off | detect | record
         self.recorder: dict | None = None
+        self.sequence: dict | None = None
+        self._notice_lock = threading.Lock()
+        self._notice_shown = False
         self.pipeline: Pipeline | None = None
         self.last: dict | None = None
         self.events: list[dict] = []
@@ -182,7 +189,7 @@ class Core:
         stop = self._tick_stop = threading.Event()
         self._tick_thread = threading.Thread(target=self._loop, args=(stop,), daemon=True, name="ciclo")
         self._tick_thread.start()
-        threading.Thread(target=device.notify_active, args=(True,), daemon=True).start()
+        threading.Thread(target=self._sync_notification, daemon=True).start()
         self._publish_state()
 
     def pause(self) -> None:
@@ -203,7 +210,16 @@ class Core:
     def stop(self, reason: str | None = None) -> None:
         """Cancela adquisición, inferencia y registro, y limpia los indicadores."""
         with self.control:
+            self.sequence = None
             self._stop(reason)
+
+    def _sync_notification(self) -> None:
+        """Iguala el aviso de Android al estado actual, aunque se encienda y apague muy seguido."""
+        with self._notice_lock:
+            active = self.mode != "off"
+            if active != self._notice_shown:
+                device.notify_active(active)
+                self._notice_shown = active
 
     def _stop(self, reason) -> None:
         with self.lock:
@@ -226,7 +242,7 @@ class Core:
                 "events": events, "samples": len(samples),
                 "rssi_mean": round(dsp.mean(rssi), 1) if rssi else None,
                 "rssi_std": round(dsp.std(rssi), 2) if rssi else None}, samples)
-        threading.Thread(target=device.notify_active, args=(False,), daemon=True).start()
+        threading.Thread(target=self._sync_notification, daemon=True).start()
         self._publish_state()
 
     def close(self) -> None:
@@ -357,7 +373,8 @@ class Core:
                     "exercise": recorder["exercise"], "title": recorder["title"], "seconds": recorder["seconds"], "purpose": recorder["purpose"],
                     "waiting": round(max(0.0, recorder["starts"] - now), 1) if recorder["t0"] is None else 0,
                     "elapsed": round(now - recorder["t0"], 1) if recorder["t0"] is not None else 0,
-                    "samples": len(recorder["samples"])},
+                    "samples": len(recorder["samples"]), "label": recorder["labels"].get("movimiento"),
+                    "sequence": {k: self.sequence[k] for k in ("done", "total")} if self.sequence else None},
                 "job": self.job, "battery": self.system["battery"], "viewers": self.broker.count,
                 "notice": self.notice, "saving": self.config["save_history"],
             }
@@ -389,7 +406,7 @@ class Core:
         return list(base.values())
 
     # -- grabación -------------------------------------------------------
-    def record(self, exercise_id, purpose="entrenar", labels=None, consent=False, seconds=None, title=None) -> None:
+    def record(self, exercise_id, purpose="entrenar", labels=None, consent=False, seconds=None, title=None, countdown=None) -> None:
         exercise = protocol.EXERCISES.get(exercise_id)
         if not exercise:
             raise ValueError("Ejercicio desconocido")
@@ -406,7 +423,7 @@ class Core:
             self.recorder = {
                 "exercise": exercise_id, "title": title or exercise["title"], "labels": dict(labels or exercise["labels"]),
                 "purpose": purpose, "seconds": float(seconds or exercise["seconds"]), "samples": [], "t0": None,
-                "starts": self.clock() + exercise["countdown"]}
+                "starts": self.clock() + (exercise["countdown"] if countdown is None else countdown)}
             self._begin("record")
 
     def cancel_recording(self) -> None:
@@ -425,11 +442,88 @@ class Core:
             rid = self.store.add_recording(pid, rec["exercise"], rec["labels"], rec["purpose"], samples, rec["seconds"],
                                            bands.pop() if len(bands) == 1 else None, quality, status,
                                            "; ".join(quality["problems"]))
-        self.stop()
+        with self.control:
+            self._stop(None)
         if status == "valida" and rec["purpose"] == "entrenar" and rec["labels"].get("estacionaria") == "vacia":
             self.rebuild_baseline(pid)
         self.broker.publish("grabacion", {"id": rid, "exercise": rec["exercise"], "status": status, "quality": quality,
-                                          "purpose": rec["purpose"]})
+                                          "purpose": rec["purpose"], "auto": self.sequence is not None})
+        self._continue_sequence(status)
+
+    # -- modo automático --------------------------------------------------
+    def _missing(self, purpose) -> dict:
+        """Cuántas grabaciones válidas faltan de cada tipo en el perfil activo."""
+        counts = dict.fromkeys(AUTO_TARGET[purpose], 0)
+        for r in self.store.recordings(self._ensure_profile(), purpose, "valida"):
+            label = r["labels"].get("movimiento")
+            # Para entrenar, el reposo que cuenta es la habitación vacía: con ella se hace la referencia.
+            if label == "movimiento" or (label == "reposo" and (purpose == "prueba" or r["labels"].get("estacionaria") == "vacia")):
+                counts[label] += 1
+        return {label: max(0, goal - counts[label]) for label, goal in AUTO_TARGET[purpose].items()}
+
+    def draw_blind(self, task) -> tuple[str, dict]:
+        """Sortea el siguiente ensayo ciego, equilibrando los ya grabados."""
+        options = protocol.BLIND[task]
+        counts = dict.fromkeys(options, 0)
+        for r in self.store.recordings(self._ensure_profile(), "prueba", "valida"):
+            if r["labels"].get(task) in counts:
+                counts[r["labels"][task]] += 1
+        low = min(counts.values())
+        return secrets.choice([label for label, n in counts.items() if n <= low + 2]), counts
+
+    def start_sequence(self, purpose) -> dict:
+        """Encadena las grabaciones que faltan y, al acabar, entrena o evalúa sin intervención."""
+        if purpose not in AUTO_TARGET:
+            raise ValueError("Finalidad no válida")
+        if purpose == "prueba" and not self.profile["baseline"]:
+            raise ValueError("Graba antes la habitación vacía.")
+        if self.mode != "off":
+            raise Busy("Detén la detección o la grabación actual antes de empezar.")
+        if self.job and self.job["running"]:
+            raise Busy("Espera a que termine el cálculo en curso.")
+        total = sum(self._missing(purpose).values())
+        self.sequence = {"purpose": purpose, "done": 0, "total": total, "discards": 0, "last": None}
+        self._continue_sequence(None)
+        return {"total": total}
+
+    def _continue_sequence(self, status) -> None:
+        seq = self.sequence
+        if seq is None:
+            return
+        if status == "valida":
+            seq["done"] += 1
+            seq["discards"] = 0
+        elif status is not None:
+            seq["discards"] += 1
+        try:
+            if seq["discards"] >= AUTO_MAX_DISCARDS:
+                self.sequence = None
+                self.notice = "Modo automático detenido: tres grabaciones seguidas descartadas. Revisa el WiFi del Xiaomi."
+                self._publish_state()
+                return
+            missing = {label: n for label, n in self._missing(seq["purpose"]).items() if n}
+            if not missing:
+                self.sequence = None
+                (self.train if seq["purpose"] == "entrenar" else self.evaluate)("movimiento")
+                return
+            if seq["purpose"] == "prueba":
+                label = secrets.choice(list(missing))  # sigue siendo un sorteo: nadie lo conoce de antemano
+            else:
+                # Se alternan para que el paso del tiempo no se confunda con el movimiento.
+                label = next((x for x in missing if x != seq["last"]), next(iter(missing)))
+            seq["last"] = label
+            countdown = AUTO_COUNTDOWN[label]
+            if seq["purpose"] == "prueba":
+                title, exercise = protocol.BLIND["movimiento"][label]
+                self.record(exercise, "prueba", {"movimiento": label}, seconds=45, title=title, countdown=countdown)
+            elif label == "reposo":
+                self.record("A1", seconds=60, countdown=countdown)
+            else:
+                self.record("E5" if missing[label] % 2 else "E8", countdown=countdown)
+        except (Busy, ValueError) as exc:
+            self.sequence = None
+            self.notice = str(exc)
+            self._publish_state()
 
     @staticmethod
     def _recording_quality(samples, seconds) -> dict:

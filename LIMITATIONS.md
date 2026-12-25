@@ -36,6 +36,7 @@ Por eso «perturbación» nunca se muestra como «persona». Y **«señal establ
 
 - La validación cruzada es optimista, porque elige el mejor modelo con los mismos datos. La cifra válida es la de la prueba ciega.
 - Repetir la prueba ciega hasta aprobar la invalida. Si cambias algo, graba ensayos nuevos.
+- El aprendizaje diario depende de lo que recuerde la persona, y casi todos sus ejemplos vienen de momentos que el detector ya había notado. Sus aciertos son orientativos.
 - Con 10 ensayos por categoría, un 100 % de aciertos significa «entre el 72 % y el 100 %». La interfaz muestra siempre el intervalo.
 - Para afirmar menos de una falsa alarma por hora hacen falta unas 3 horas sin ninguna.
 - La latencia medida incluye el llenado inicial de la ventana: es una cota superior.

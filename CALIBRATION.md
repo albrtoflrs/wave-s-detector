@@ -9,6 +9,20 @@ Tiempo orientativo: 15 minutos para el primer resultado, y alrededor de una hora
 3. Haz el diagnóstico caminando cerca. Apunta el «ritmo real».
 4. Ajusta la habitación en el Editor 3D.
 
+## Sin ejercicios: aprendizaje diario
+
+En **Calibrar → Diario**, tras grabar la habitación vacía, pulsa **Activar** y enciende la detección. Haced vida normal.
+
+- Cuando la señal cambia, guarda ese momento. Luego respondes qué pasó: entró o salió alguien (y por qué puerta), caminaba, se sentó o se levantó, solo abrieron una puerta, falsa alarma o no lo sé.
+- De vez en cuando pregunta también por un momento tranquilo. Es la única forma de descubrir lo que no detecta.
+- **La dejo vacía:** avisa de que os vais todos. Recoge muestras de calma hasta que algo cambie.
+- **No avisó:** púlsalo justo después de un movimiento que no detectó.
+- Cada 10 respuestas entrena todo lo que tenga al menos 5 ejemplos de dos categorías. No toca las funciones que ya han superado su prueba ciega.
+
+El sistema nunca se responde a sí mismo. Lo que contestes con «No lo sé» o no contestes se borra. Las respuestas dependen de la memoria, así que no sustituyen a la prueba ciega.
+
+Quienes usen la habitación tienen que saberlo y estar de acuerdo. Se apaga solo a las 12 horas.
+
 ## La vía rápida: modo automático
 
 En **Calibrar → Ejercicios**, pulsa **Empezar** en «Modo automático». Una voz dice cuándo salir y cuándo caminar, encadena solo las grabaciones que faltan (5 de habitación vacía y 10 caminando) y al final entrena. En **Prueba** hay otro igual para los 20 ensayos ciegos. Las fases siguientes explican lo mismo paso a paso.

@@ -58,6 +58,8 @@ Instalación en el Xiaomi, conexión del iPhone y primera calibración de habita
 
 **Quejas del usuario tras unas 30 grabaciones:** demasiados pasos manuales, y al entrar una segunda vez el monitor siguió en «señal estable». Añadido el modo automático. El fallo de detección sigue sin diagnosticar: faltan la captura del Laboratorio (intensidad y ritmo) y el informe. El Xiaomi está en el lado opuesto al router.
 
+**Petición del usuario:** no hacer ejercicios uno a uno. Añadido el aprendizaje diario, para todas las actividades y no solo el movimiento. Probado con señal simulada; sin uso real.
+
 ## Próxima tarea
 
 Recibir el informe del diagnóstico. El usuario sigue con la prueba en vivo, las 5 repeticiones por categoría, el entrenamiento y la prueba ciega.

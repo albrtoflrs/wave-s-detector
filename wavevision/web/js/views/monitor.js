@@ -3,6 +3,8 @@ import { on, setState, store } from '../store.js';
 import { sparkline } from '../charts.js';
 import { nameOf } from '../names.js';
 import { scene } from '../shared.js';
+import { emptyButton, missedSheet } from '../daily.js';
+import { go } from '../app.js';
 
 const VIEWS = { iso: 'Isométrica', superior: 'Superior', lateral: 'Lateral', plano: 'Plano 2D' };
 const LEVELS = ['Sin datos', 'Señal real', 'Perturbaciones', 'Movimiento validado', 'Zona validada', 'Localización aproximada'];
@@ -17,9 +19,10 @@ export default function monitor(root) {
   const trace = h('div.traza');
   const buttons = h('div.fila.controles');
   const events = h('div.eventos');
+  const learning = h('div.fila.aprende', { hidden: true });
   const tool = (name, label, fn) => h('button.icono', { onclick: fn, 'aria-label': label, title: label }, icon(name, 20));
 
-  const panel = h('section.bandeja', {}, tiles, trace, buttons, events);
+  const panel = h('section.bandeja', {}, tiles, trace, buttons, learning, events);
   fill(stage, h('div.superior', {}, pill, badge), h('div.herramientas', {}, tool('camara', 'Vistas', cameraSheet), tool('capas', 'Capas y efectos', layerSheet),
     tool('centrar', 'Centrar cámara', () => view.center()), tool('pantalla', 'Pantalla completa', immersive)), note);
   fill(root, stage, panel);
@@ -76,7 +79,7 @@ export default function monitor(root) {
     drawTrace();
   }) }, icon(name, 18), label);
 
-  let mode = null;
+  let mode = null, asked = null;
   function draw() {
     const s = store.state;
     if (!s) return;
@@ -98,7 +101,12 @@ export default function monitor(root) {
       fill(buttons, s.mode === 'detect' ? [s.acquisition.paused ? command('reanudar', 'Reanudar', 'iniciar') : command('pausar', 'Pausar', 'pausar'), command('detener', 'Detener', 'detener', '.peligro')]
         : s.mode === 'off' ? command('iniciar', 'Iniciar detección', 'iniciar', '.principal') : h('p.suave', {}, 'Hay una grabación en curso en Calibrar.'));
     }
-    fill(events, s.events.slice(0, 3).map((e) => h('div.evento', { 'data-estado': e.state }, h('i'), h('span', {}, e.zone ? `${e.title}: ${nameOf(e.zone, store.room)}` : e.title), h('time', {}, duration(e.t)))));
+    learning.hidden = !s.learning;
+    if (s.learning && asked !== `${s.pending}${s.empty}`) {
+      asked = `${s.pending}${s.empty}`;
+      fill(learning, h('button.boton.mini', { onclick: missedSheet }, 'No avisó'), emptyButton(s), s.pending ? h('button.boton.mini.principal', { onclick: () => go('calibrar') }, `Responder (${s.pending})`) : null);
+    }
+    fill(events, s.events.slice(0, s.learning ? 1 : 3).map((e) => h('div.evento', { 'data-estado': e.state }, h('i'), h('span', {}, e.zone ? `${e.title}: ${nameOf(e.zone, store.room)}` : e.title), h('time', {}, duration(e.t)))));
   }
 
   const drawTrace = () => fill(trace, sparkline(store.samples, trace.clientWidth || 320, 46), h('small', {}, 'Intensidad medida, último minuto', store.state?.acquisition.receivers.xiaomi?.last?.band ? `, ${bandName(store.state.acquisition.receivers.xiaomi.last.band)}` : ''));

@@ -48,6 +48,7 @@ PATH="$PWD/tests/fake_bin:$PATH" WAVEVISION_HOME=/tmp/wv WV_FAKE_SCENE=/tmp/esce
 - La detección en vivo y la evaluación comparten `detection/pipeline.py`. No duplicar lógica.
 - El periodo de refresco es único por perfil (`Core._period`); estimarlo por grabación filtra la etiqueta.
 - La unidad estadística es la grabación, nunca la ventana.
+- El aprendizaje diario (`calibration/daily.py`) solo aprende de respuestas humanas, nunca de sus propias predicciones, y no abre compuertas de validación.
 - Web sin compilación: módulos ES, DOM con `h()` de `util.js`, sin `innerHTML` y sin recursos de Internet.
 - Los efectos 3D se atenúan o activan con datos reales; su forma es ilustrativa y se rotula así.
 - Cualquier cambio de esquema de SQLite debe conservar los datos existentes.

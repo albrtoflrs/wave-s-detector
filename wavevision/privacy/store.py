@@ -33,6 +33,9 @@ CREATE TABLE IF NOT EXISTS sessions(
 CREATE TABLE IF NOT EXISTS survey(
   id INTEGER PRIMARY KEY, profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL, cell REAL NOT NULL, band TEXT, created REAL NOT NULL, stats TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS clips(
+  id INTEGER PRIMARY KEY, profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, created REAL NOT NULL, seconds REAL NOT NULL, score REAL, band TEXT, data BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS rooms(id INTEGER PRIMARY KEY, name TEXT NOT NULL, created REAL NOT NULL, room TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
@@ -188,6 +191,30 @@ class Store:
             r["result"] = json.loads(r["result"])
         return rows
 
+    # -- fragmentos por responder ----------------------------------------
+    def add_clip(self, pid, kind, samples, seconds, score, band, keep_s, limit):
+        with self.lock, self.db:
+            self.db.execute("INSERT INTO clips(profile_id,kind,created,seconds,score,band,data) VALUES(?,?,?,?,?,?,?)",
+                            (pid, kind, time.time(), seconds, score, band, pack(samples)))
+            self.db.execute("DELETE FROM clips WHERE created<? OR id NOT IN (SELECT id FROM clips ORDER BY id DESC LIMIT ?)",
+                            (time.time() - keep_s, limit))
+
+    def clips(self, pid, keep_s):
+        return self._all("SELECT id,kind,created,seconds,score,band FROM clips WHERE profile_id=? AND created>=? ORDER BY id DESC",
+                         (pid, time.time() - keep_s))
+
+    def clip(self, cid):
+        row = self._one("SELECT * FROM clips WHERE id=?", (cid,))
+        if row:
+            row["samples"] = unpack(row.pop("data"))
+        return row
+
+    def delete_clips(self, cid=None):
+        if cid is None:
+            self._run("DELETE FROM clips")
+        else:
+            self._run("DELETE FROM clips WHERE id=?", (cid,))
+
     # -- sesiones voluntarias -------------------------------------------
     def add_session(self, started, ended, pid, summary, samples):
         self._run("INSERT INTO sessions(started,ended,profile_id,summary,data) VALUES(?,?,?,?,?)",
@@ -258,7 +285,7 @@ class Store:
     def wipe(self) -> None:
         with self.lock:
             with self.db:
-                for table in ("evaluations", "models", "survey", "recordings", "profiles", "sessions", "rooms", "kv"):
+                for table in ("clips", "evaluations", "models", "survey", "recordings", "profiles", "sessions", "rooms", "kv"):
                     self.db.execute(f"DELETE FROM {table}")
             self.db.execute("VACUUM")
             self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")

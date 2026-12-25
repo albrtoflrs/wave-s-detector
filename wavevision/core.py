@@ -9,7 +9,7 @@ import time
 
 from . import __version__, truth
 from .acquisition.engine import PRIMARY, AcquisitionEngine
-from .calibration import protocol
+from .calibration import daily, protocol
 from .config import Config, data_dir
 from .detection import levels, states
 from .detection.baseline import build_baseline
@@ -19,7 +19,7 @@ from .hardware import device
 from .hardware.diagnostics import run_diagnostics, save_report
 from .mapping import coverage as cov
 from .mapping import room as rooms
-from .ml.trainer import NotEnoughData, train
+from .ml.trainer import MIN_RECORDINGS, NotEnoughData, train
 from .privacy.auth import Auth
 from .privacy.store import Store
 from .signal import dsp
@@ -91,6 +91,7 @@ class Core:
         self.mode = "off"  # off | detect | record
         self.recorder: dict | None = None
         self.sequence: dict | None = None
+        self.watcher: daily.Watcher | None = None
         self._notice_lock = threading.Lock()
         self._notice_shown = False
         self.pipeline: Pipeline | None = None
@@ -184,6 +185,7 @@ class Core:
         self.last, self.events, self.session_samples = None, [], []
         self.session_started, self.session_t0 = time.time(), self.clock()
         self._no_viewer_since = None
+        self.watcher = daily.Watcher(self.session_t0, ctx["window_s"]) if mode == "detect" and self.config["learn"] else None
         self.mode = mode
         self.engine.start()
         stop = self._tick_stop = threading.Event()
@@ -231,7 +233,7 @@ class Core:
             events, self.events = self.events, []
             started, self.session_started = self.session_started, None
             self.recorder = None
-            self.pipeline = self.last = None
+            self.pipeline = self.last = self.watcher = None
             self.notice = reason
             save = mode == "detect" and self.config["save_history"] and samples
             pid = self.ctx["profile"]["id"]
@@ -310,11 +312,18 @@ class Core:
                     "t": round(now - self.session_t0, 1), "wall": time.time(), "state": state,
                     "title": states.INFO[state][0], "score": self.last["score"], "zone": self.last["zone"]})
                 del self.events[:-200]
+        if self.watcher:
+            clip = self.watcher.step(now, state)
+            if clip:
+                self._save_clip(*clip)
 
     def _watch_system(self, now) -> None:
         viewers = self.broker.count
         limit = self.config["viewer_timeout_min"] * 60
-        if viewers or self.mode != "detect":
+        if self.watcher and now - self.session_t0 > daily.LIMIT_S:
+            self.stop("Aprendizaje diario apagado tras 12 horas. Vuelve a iniciarlo cuando quieras.")
+            return
+        if viewers or self.mode != "detect" or self.watcher:  # aprendiendo no hace falta tener el visor abierto
             self._no_viewer_since = None
         elif self._no_viewer_since is None:
             self._no_viewer_since = now
@@ -376,7 +385,9 @@ class Core:
                     "samples": len(recorder["samples"]), "label": recorder["labels"].get("movimiento"),
                     "sequence": {k: self.sequence[k] for k in ("done", "total")} if self.sequence else None},
                 "job": self.job, "battery": self.system["battery"], "viewers": self.broker.count,
-                "notice": self.notice, "saving": self.config["save_history"],
+                "notice": self.notice, "saving": self.config["save_history"], "learning": self.watcher is not None,
+                "empty": bool(self.watcher and self.watcher.empty_next is not None),
+                "pending": len(self.store.clips(self.config["active_profile"], daily.KEEP_S)) if self.config["learn"] else 0,
             }
 
     def _publish_state(self) -> None:
@@ -449,6 +460,118 @@ class Core:
         self.broker.publish("grabacion", {"id": rid, "exercise": rec["exercise"], "status": status, "quality": quality,
                                           "purpose": rec["purpose"], "auto": self.sequence is not None})
         self._continue_sequence(status)
+
+    # -- aprendizaje diario -----------------------------------------------
+    def _save_clip(self, kind, start, end) -> bool:
+        """Guarda un fragmento pendiente de respuesta. Descarta los que no tengan calidad suficiente."""
+        samples = [s for name in self.engine.streams for s in self.engine.recent(name, self.clock() - start + 1) if start <= s.t <= end]
+        samples.sort(key=lambda s: s.t)
+        if self._recording_quality(samples, end - start)["problems"]:
+            return False
+        band = next(s.band for s in samples if s.usable)
+        if kind == "vacia":  # la persona ya ha dicho que no hay nadie: no hace falta preguntar
+            self._learn_from(self.ctx["profile"]["id"], kind, samples, end - start, band, "vacia", None)
+            return True
+        self.store.add_clip(self.ctx["profile"]["id"], kind, samples, round(end - start, 1), (self.last or {}).get("score"), band,
+                            daily.KEEP_S, daily.MAX_PENDING)
+        return True
+
+    def set_learning(self, enabled, consent=False) -> None:
+        if enabled and not consent:
+            raise ValueError("Confirma que las personas que usan la habitación lo saben y están de acuerdo.")
+        if enabled and not self.profile["baseline"]:
+            raise ValueError("Graba antes la habitación vacía.")
+        self.config.update({"learn": bool(enabled)})
+        if not enabled:
+            self.store.delete_clips()
+        with self.lock:
+            if self.mode == "detect":
+                self.watcher = daily.Watcher(self.clock(), self.ctx["window_s"]) if enabled else None
+        self._publish_state()
+
+    def answer_clip(self, cid, answer, door=None) -> None:
+        clip = self.store.clip(cid)
+        if clip is None:
+            raise ValueError("Ese momento ya no está guardado")
+        if answer != "nose":
+            self._learn_from(clip["profile_id"], clip["kind"], clip["samples"], clip["seconds"], clip["band"], answer, door)
+        self.store.delete_clips(cid)
+        self._train_if_worth()
+        self._publish_state()
+
+    def report_missed(self, answer, door=None) -> None:
+        """«Ha pasado algo y no avisó»: guarda los últimos segundos como movimiento no detectado."""
+        if answer not in daily.MOVED:
+            raise ValueError("Respuesta desconocida")
+        with self.lock:
+            if self.mode != "detect" or self.engine.paused:
+                raise Busy("Solo se puede marcar con la detección en marcha.")
+            seconds = self.ctx["window_s"] + 20
+            samples = [s for name in self.engine.streams for s in self.engine.recent(name, seconds)]
+            pid = self.ctx["profile"]["id"]
+        samples.sort(key=lambda s: s.t)
+        if self._recording_quality(samples, seconds)["problems"]:
+            raise Busy("Todavía no hay suficientes mediciones seguidas. Espera medio minuto.")
+        self._learn_from(pid, "marcado", samples, seconds, next(s.band for s in samples if s.usable), answer, door)
+        self._train_if_worth()
+
+    def _learn_from(self, pid, kind, samples, seconds, band, answer, door) -> None:
+        labels = daily.labels_for(kind, answer, door)
+        quality = {**self._recording_quality(samples, seconds), "verdict": daily.verdict_for(kind, answer), "kind": kind}
+        self.store.add_recording(pid, daily.EXERCISE, labels, "entrenar", samples, seconds, band, quality, "valida")
+
+    def declare_empty(self, empty) -> None:
+        with self.lock:
+            if not self.watcher or self.engine.paused:
+                raise Busy("Enciende antes el aprendizaje y la detección.")
+            if empty:
+                self.watcher.declare_empty(self.clock())
+            else:
+                self.watcher.end_empty()
+        self._publish_state()
+
+    def _daily(self) -> list[dict]:
+        return [r for r in self.store.recordings(self._ensure_profile(), "entrenar", "valida") if r["exercise"] == daily.EXERCISE]
+
+    def _fresh_examples(self) -> int:
+        """Respuestas dadas desde el último entrenamiento."""
+        models = [m["created"] for m in self.store.models(self._ensure_profile())]
+        return sum(r["created"] > max(models, default=0) for r in self._daily())
+
+    def _train_if_worth(self) -> None:
+        """Reentrena solo cuando hay material nuevo y sin echar a perder una validación ya superada."""
+        if self._fresh_examples() < daily.TRAIN_EVERY or (self.job and self.job["running"]) or self.mode == "record":
+            return
+        gates = self.context()["gates"]
+        ready = []
+        for task in protocol.TASKS:
+            if gates.get(task, {}).get("passed"):
+                continue  # un modelo nuevo obligaría a repetir la prueba ciega: que lo decida la persona
+            if len(self._enough(task)) >= 2:
+                ready.append(task)
+        if ready:
+            try:
+                self.train(ready, during_detection=True)
+            except Busy:
+                pass
+
+    def _enough(self, task) -> set:
+        """Categorías de una función con ejemplos suficientes para entrenar."""
+        counts: dict = {}
+        for r in self.store.recordings(self._ensure_profile(), "entrenar", "valida"):
+            label = r["labels"].get(task)
+            if label:
+                counts[label] = counts.get(label, 0) + 1
+        return {label for label, n in counts.items() if n >= MIN_RECORDINGS}
+
+    def learning(self) -> dict:
+        verdicts: dict = {}
+        for r in self._daily():
+            name = r["quality"].get("verdict")
+            verdicts[name] = verdicts.get(name, 0) + 1
+        return {"on": self.config["learn"], "pending": self.store.clips(self._ensure_profile(), daily.KEEP_S), "verdicts": verdicts,
+                "fresh": self._fresh_examples(), "train_every": daily.TRAIN_EVERY,
+                "empty": bool(self.watcher and self.watcher.empty_next is not None)}
 
     # -- modo automático --------------------------------------------------
     def _missing(self, purpose) -> dict:
@@ -590,11 +713,11 @@ class Core:
                 data += [(r["id"], label, w["features"]) for w in rows]
         return data, groups, days
 
-    def _job(self, name, work) -> None:
+    def _job(self, name, work, during_detection=False) -> None:
         with self.lock:
             if self.job and self.job["running"]:
                 raise Busy("Ya hay un cálculo en curso.")
-            if self.mode != "off":
+            if self.mode != "off" and not (during_detection and self.mode == "detect"):
                 raise Busy("Detén la detección antes de lanzar cálculos.")
             job = self.job = {"name": name, "running": True, "progress": 0.0, "message": "Preparando", "error": None}
 
@@ -617,8 +740,10 @@ class Core:
 
         threading.Thread(target=body, daemon=True, name="calculo").start()
 
-    def train(self, task) -> None:
-        if task not in protocol.TASKS:
+    def train(self, task, during_detection=False) -> None:
+        """Entrena una función, o varias seguidas si se pasa una lista."""
+        tasks = task if isinstance(task, list) else [task]
+        if not tasks or any(t not in protocol.TASKS for t in tasks):
             raise ValueError("Función desconocida")
 
         def work(progress):
@@ -626,14 +751,23 @@ class Core:
             baseline = self.rebuild_baseline(pid)
             if baseline is None:
                 raise NotEnoughData("Graba primero la habitación vacía (ejercicio A1).")
-            data, groups, days = self.dataset(pid, task, baseline["window_s"], baseline["period_s"], baseline["band"])
-            if not data:
-                raise NotEnoughData("Todavía no hay grabaciones válidas para esta función.")
-            result = train(data, groups, days, progress=progress)
-            result["report"]["band"] = baseline["band"]
-            self.store.add_model(pid, task, result["model"], result["report"], baseline["window_s"], baseline["period_s"])
+            for i, name in enumerate(tasks):
+                data, groups, days = self.dataset(pid, name, baseline["window_s"], baseline["period_s"], baseline["band"])
+                if len(tasks) > 1:  # en el entrenamiento automático se dejan fuera las categorías con pocos ejemplos
+                    counts = {label: list(groups.values()).count(label) for label in groups.values()}
+                    groups = {g: label for g, label in groups.items() if counts[label] >= MIN_RECORDINGS}
+                    data = [row for row in data if row[0] in groups]
+                    if len(set(groups.values())) < 2:
+                        continue
+                if not data:
+                    raise NotEnoughData("Todavía no hay grabaciones válidas para esta función.")
+                result = train(data, groups, days, progress=lambda f, m, i=i, name=name: progress(
+                    (i + f) / len(tasks), m if len(tasks) == 1 else f"{protocol.TASKS[name][0]}: {m}"))
+                result["report"]["band"] = baseline["band"]
+                self.store.add_model(pid, name, result["model"], result["report"], baseline["window_s"], baseline["period_s"])
+            self.reload()
 
-        self._job(f"Entrenar: {protocol.TASKS[task][0]}", work)
+        self._job(f"Entrenar: {protocol.TASKS[tasks[0]][0]}" if len(tasks) == 1 else "Aprender de lo nuevo", work, during_detection)
 
     def evaluate(self, task) -> None:
         if task not in protocol.BLIND:
@@ -751,6 +885,6 @@ class Core:
         self.store.put("tokens", tokens)  # no expulsar al visor que acaba de borrar los datos
         (self.folder / "diagnostico.txt").unlink(missing_ok=True)
         self.room = rooms.default_room()
-        self.config.update({"active_profile": 0})
+        self.config.update({"active_profile": 0, "learn": False})
         self._ensure_profile()
         self._publish_state()

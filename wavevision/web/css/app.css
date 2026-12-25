@@ -71,7 +71,7 @@ input[type=range] { width: 100%; accent-color: var(--cian); height: 32px; margin
 .ficha { display: grid; gap: 2px; padding: 10px 12px; background: #0b1526; }
 .ficha strong { font-size: 16px; font-weight: 650; overflow-wrap: anywhere; }
 .pestanas { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(120, 170, 230, .09); margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
-.pestanas button { flex: 1; min-height: 38px; padding: 0 11px; border-radius: 10px; text-align: center; font-size: 14px; font-weight: 600; color: var(--suave); white-space: nowrap; }
+.pestanas button { flex: 1 0 auto; min-height: 38px; padding: 0 8px; border-radius: 10px; text-align: center; font-size: 14px; font-weight: 600; color: var(--suave); white-space: nowrap; }
 .pestanas button[aria-selected=true] { background: #17305a; color: var(--texto); }
 .progreso { position: relative; height: 34px; border-radius: 10px; background: #081020; overflow: hidden; margin-bottom: 12px; }
 .progreso i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #0b5f8a, #00a6bf); transition: width .4s; }
@@ -195,6 +195,11 @@ details.panel summary small { margin-left: auto; font-weight: 400; }
 .aro > div { width: 196px; height: 196px; border-radius: 50%; background: var(--fondo); display: grid; place-content: center; }
 .aro strong { font-size: 66px; line-height: 1; font-weight: 650; }
 .aro span { color: var(--suave); font-size: 14px; }
+
+.pregunta { flex-direction: column; align-items: stretch !important; }
+.lista li .respuestas, .respuestas { flex-wrap: wrap; gap: 7px; }
+.aprende { margin-top: 10px; }
+.aprende .boton { flex: 1; }
 
 /* gráficos */
 .grafico { margin: 0; position: relative; }

@@ -331,6 +331,8 @@ def get_config(h, core):
 
 @route("POST", "/api/config")
 def set_config(h, core):
+    if "learn" in h.body():
+        raise ApiError(400, "El aprendizaje diario se activa en su propia pantalla")
     return {"config": core.set_config(h.body())}
 
 
@@ -482,9 +484,36 @@ def drop_recording(h, core, rid):
         core.recordings_changed(row["profile_id"])
 
 
+@route("GET", "/api/learn")
+def learn_status(h, core):
+    return core.learning()
+
+
+@route("POST", "/api/learn")
+def learn_toggle(h, core):
+    data = h.body()
+    core.set_learning(data.get("enabled") is True, data.get("consent") is True)
+    return core.learning()
+
+
+@route("POST", "/api/learn/empty")
+def learn_empty(h, core):
+    core.declare_empty(h.body().get("empty") is True)
+
+
+@route("POST", "/api/learn/missed")
+def learn_missed(h, core):
+    core.report_missed(h.body().get("answer"), h.body().get("door"))
+
+
+@route("POST", r"/api/learn/(\d+)")
+def learn_answer(h, core, cid):
+    core.answer_clip(int(cid), h.body().get("answer"), h.body().get("door"))
+
+
 @route("POST", "/api/train")
 def do_train(h, core):
-    core.train(h.body().get("task"))
+    core.train(str(h.body().get("task")))
 
 
 @route("POST", "/api/evaluate")

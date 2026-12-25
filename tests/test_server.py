@@ -119,6 +119,16 @@ def test_import_scan_does_not_touch_the_saved_room(web, token):
     assert web("POST", "/api/room/validate", {"hola": 1}, token)[0] == 400
 
 
+def test_learning_needs_consent_and_a_reference(web, token):
+    assert web("POST", "/api/config", {"learn": True}, token)[0] == 400
+    assert web("POST", "/api/learn", {"enabled": True}, token)[0] == 400
+    status, data = web("POST", "/api/learn", {"enabled": True, "consent": True}, token)
+    assert status == 400 and "vacía" in data["error"]
+    assert web("GET", "/api/learn", token=token)[1]["on"] is False
+    assert web("POST", "/api/learn/5", {"answer": "entro"}, token)[0] == 400
+    assert web("POST", "/api/learn/missed", {"answer": "entro"}, token)[0] == 409
+
+
 def test_bad_requests(web, token):
     assert web("POST", "/api/config", {"port": 1}, token)[0] == 400
     assert web("POST", "/api/config", {"otra": 1}, token)[0] == 400

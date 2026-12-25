@@ -24,6 +24,7 @@ SCHEMA = {
     "sensitivity": (0.5, float, 0.0, 1.0, None),
     "viewer_timeout_min": (10, int, 0, 240, None),  # 0 = no apagar nunca
     "save_history": (False, bool, None, None, None),
+    "learn": (False, bool, None, None, None),
     "max_temp_c": (45.0, float, 35.0, 60.0, None),
     "min_battery_pct": (15, int, 0, 90, None),
     "link_probe": (False, bool, None, None, None),

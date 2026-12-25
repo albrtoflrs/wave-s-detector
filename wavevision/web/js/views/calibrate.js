@@ -2,6 +2,8 @@ import { act, api, bandName, confirmar, date, duration, fill, h, icon, num, pct,
 import { on, store } from '../store.js';
 import { bars, confusion, lineChart } from '../charts.js';
 import { featureName, nameOf } from '../names.js';
+import { emptyButton, pendingList, summary, toggleLearning } from '../daily.js';
+import { go } from '../app.js';
 
 let audio = null;
 const beep = (freq, ms) => {
@@ -26,9 +28,9 @@ const speak = (text) => {
 };
 
 export default function calibrate(root) {
-  let data = null, tab = 'pilot', overlay = null, lastTick = null, spoken = null, auto = false;
+  let data = null, learn = null, seen = null, tab = 'daily', overlay = null, lastTick = null, spoken = null, auto = false;
   const body = h('div');
-  const tabs = h('div.pestanas', { role: 'tablist' }, [['pilot', 'Ejercicios'], ['train', 'Entrenar'], ['blind', 'Prueba'], ['data', 'Datos']].map(([id, name]) =>
+  const tabs = h('div.pestanas', { role: 'tablist' }, [['daily', 'Diario'], ['pilot', 'Ejercicios'], ['train', 'Entrenar'], ['blind', 'Prueba'], ['data', 'Datos']].map(([id, name]) =>
     h('button', { role: 'tab', 'data-id': id, onclick: () => { tab = id; draw(); } }, name)));
   fill(root, h('header.titulo', {}, h('h1', {}, 'Calibración'), h('p', {}, 'Enseña al sistema cómo se comporta tu habitación.')), tabs, body);
 
@@ -75,6 +77,20 @@ export default function calibrate(root) {
       const list = data.exercises.filter((e) => e.module === id);
       return h('details.panel', {}, h('summary', {}, h('b', {}, id), name, h('small', {}, `${list.reduce((s, e) => s + count(e.id), 0)} grabaciones`)), h('ul.ejercicios', {}, list.map(exerciseRow)));
     }));
+  }
+
+  function drawDaily() {
+    const running = store.state?.learning, base = data.profile.baseline;
+    fill(body, h('section.panel.principal-inicio', {}, h('h2', {}, 'Aprender del día a día'),
+      h('p.suave', {}, 'Déjalo encendido y haced vida normal. Cuando la señal cambie, guardará ese momento: entradas, salidas, puertas, sentarse, levantarse… Después tú le dices qué pasó con un toque. Si os vais todos, toca «La dejo vacía».'),
+      learn.on ? h('p', {}, h(`span.etiqueta.${running ? 'bien' : 'experimental'}`, {}, icon(running ? 'ok' : 'aviso', 13), running ? 'Aprendiendo' : 'Activado, pero la detección está apagada')) : null,
+      base ? null : h('p.nota', {}, 'Graba antes la habitación vacía en Ejercicios.'),
+      h('div.fila', {}, learn.on && !running ? h('button.boton.principal', { onclick: act(async () => { await api('control', { action: 'iniciar' }); go('monitor'); }) }, 'Encender detección') : null,
+        h(`button.boton${learn.on ? '' : '.principal'}`, { disabled: !base, onclick: act(async () => { if (await toggleLearning(!learn.on)) await load(); }) }, learn.on ? 'Desactivar' : 'Activar'), running ? emptyButton(learn, load) : null),
+      h('p.nota', {}, 'Deja el Xiaomi enchufado. Puedes cerrar el iPhone. Se apaga solo a las 12 horas, y lo que no respondas se borra a las 48.')),
+    h('section.panel', {}, h('h2', {}, `¿Qué pasó? ${learn.pending.length ? `(${learn.pending.length})` : ''}`), learn.pending.length ? pendingList(learn.pending, load) : h('p.suave', {}, 'No hay nada que responder.')),
+    h('section.panel', {}, h('h2', {}, 'Cómo le va'), summary(learn),
+      h('p.nota', {}, learn.fresh >= learn.train_every ? 'Hay material nuevo de sobra: ve a Entrenar.' : `Con ${learn.train_every - learn.fresh} respuestas más volverá a entrenarse solo.`)));
   }
 
   function drawTrain() {
@@ -170,11 +186,11 @@ export default function calibrate(root) {
 
   function draw() {
     tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', b.dataset.id === tab));
-    if (data) ({ pilot: drawExercises, train: drawTrain, blind: drawBlind, data: drawData })[tab]();
+    if (data) ({ daily: drawDaily, pilot: drawExercises, train: drawTrain, blind: drawBlind, data: drawData })[tab]();
   }
 
   async function load() {
-    data = await api('calibration');
+    [data, learn] = await Promise.all([api('calibration'), api('learn')]);
     draw();
   }
 
@@ -210,7 +226,12 @@ export default function calibrate(root) {
   }
 
   const off = [
-    on('estado', (state) => { drawOverlay(state); if (tab === 'train' && state.job?.running && data) drawTrain(); }),
+    on('estado', (state) => {
+      drawOverlay(state);
+      const key = `${state.pending}${state.learning}${state.empty}`;
+      if (tab === 'daily' && learn?.on && key !== seen) { seen = key; load().catch(() => {}); }
+      if (tab === 'train' && state.job?.running && data) drawTrain();
+    }),
     on('grabacion', (r) => {
       beep(r.status === 'valida' ? 1320 : 330, 700);
       if (r.auto && r.status === 'valida') return;

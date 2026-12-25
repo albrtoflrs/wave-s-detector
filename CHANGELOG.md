@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.4.0 (25 de diciembre de 2026)
+
+- Aprendizaje diario: recoge momentos de la vida normal, pregunta qué pasó y entrena por su cuenta movimiento, zonas, dirección, presencia quieta y actividad. Requiere consentimiento, se apaga a las 12 horas y no se responde a sí mismo.
+- La base de datos anterior se conserva.
+
 ## 0.3.0 (25 de diciembre de 2026)
 
 - Modo automático con voz: encadena las grabaciones que faltan y al terminar entrena o evalúa. La voz no se ha probado en un iPhone real.

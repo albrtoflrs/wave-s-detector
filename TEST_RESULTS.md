@@ -22,10 +22,10 @@ Usan señales sintéticas que solo existen en `tests/`. **Demuestran que el cód
 
 | Prueba | Resultado |
 |---|---|
-| 125 pruebas automáticas de Python | Superadas |
+| 134 pruebas automáticas de Python | Superadas |
 | Importar un escaneo RoomPlan sintético, girado y en seis variantes de formato | Superado |
 | Compilación y 3 pruebas de la app Android en GitHub Actions | Superadas |
-| Comprobación de los 15 módulos web | Superada |
+| Comprobación de los 16 módulos web | Superada |
 | Recorrido completo en Chromium emulando un iPhone 14: vincular, calibrar, detectar, perder la señal, detener | Superado |
 | Entrenar, informe, prueba ciega, editor, cobertura, avatares y modo horizontal | Superado |
 

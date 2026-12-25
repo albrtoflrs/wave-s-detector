@@ -223,3 +223,128 @@ def test_wipe_removes_everything(rig):
     rig.record("A1")
     rig.core.wipe()
     assert rig.core.store.recordings() == [] and rig.core.profile["baseline"] is None
+
+
+@pytest.fixture
+def learner(rig):
+    for _ in range(2):
+        rig.record("A1")
+    with pytest.raises(ValueError):
+        rig.core.set_learning(True)  # sin consentimiento
+    rig.core.set_learning(True, consent=True)
+    rig.core.start()
+    rig.play("reposo", 40)
+    return rig
+
+
+def visit(rig):
+    rig.play("movimiento", 25)
+    rig.play("reposo", 70)
+
+
+def test_daily_learning_asks_instead_of_guessing(learner):
+    core = learner.core
+    visit(learner)
+    pending = core.learning()["pending"]
+    assert len(pending) == 1 and pending[0]["kind"] == "evento"
+    before = len(core.store.recordings())
+    core.answer_clip(pending[0]["id"], "entro", 2)
+    rec = core.store.recordings()[-1]
+    assert len(core.store.recordings()) == before + 1
+    assert rec["labels"] == {"movimiento": "movimiento", "direccion": "entrada", "zona": "puerta_2"}
+    assert core.learning()["pending"] == [] and core.learning()["verdicts"] == {"acierto": 1}
+
+    visit(learner)
+    core.answer_clip(core.learning()["pending"][0]["id"], "nadie")
+    assert core.store.recordings()[-1]["labels"] == {"movimiento": "reposo"}
+    visit(learner)
+    core.answer_clip(core.learning()["pending"][0]["id"], "nose")
+    assert core.learning()["verdicts"] == {"acierto": 1, "falsa_alarma": 1}  # «no sé» no enseña nada
+
+
+def test_daily_learning_checks_quiet_moments_and_missed_ones(learner):
+    core = learner.core
+    learner.play("reposo", 41 * 60)
+    clips = core.learning()["pending"]
+    assert clips and all(c["kind"] == "control" for c in clips)
+    core.answer_clip(clips[0]["id"], "caminaba")
+    core.report_missed("entro", 1)
+    assert core.learning()["verdicts"] == {"fallo": 2}
+    with pytest.raises(ValueError):
+        core.report_missed("nadie")
+
+
+def test_daily_learning_needs_no_viewer_but_ends_by_itself(learner):
+    core = learner.core
+    core.set_config({"viewer_timeout_min": 1})
+    learner.play("reposo", 180)
+    assert core.mode == "detect"
+    learner.now += 12 * 3600
+    core.tick()
+    assert core.mode == "off" and "12 horas" in core.state()["notice"]
+
+
+def test_nothing_is_kept_when_learning_is_off(learner):
+    core = learner.core
+    visit(learner)
+    core.set_learning(False)
+    assert core.store.clips(core.profile["id"], 1e9) == []
+    visit(learner)
+    assert core.store.clips(core.profile["id"], 1e9) == [] and core.state()["pending"] == 0
+
+
+def test_daily_answers_retrain_while_detecting(learner):
+    core = learner.core
+    for i in range(12):
+        visit(learner)
+        for clip in core.learning()["pending"]:
+            core.answer_clip(clip["id"], "caminaba" if i % 2 else "entro")
+        if core.job:
+            break
+    assert core.job is None or learner.job()["error"]  # falta la otra categoría: lo dice y no inventa
+    core.stop()
+    for _ in range(4):
+        learner.record("A1")
+    core.job = None
+    core.start()
+    learner.play("reposo", 40)
+    visit(learner)
+    core.answer_clip(core.learning()["pending"][0]["id"], "caminaba")
+    assert learner.job()["error"] is None and core.mode == "detect"
+    assert core.learning()["fresh"] == 0 and "movimiento" in core.ctx["models"]
+    assert "direccion" not in {m["task"] for m in core.store.models(core.profile["id"])}  # solo hay entradas
+
+
+def test_leaving_the_room_empty_collects_reference_until_something_changes(learner):
+    core = learner.core
+    core.declare_empty(True)
+    learner.play("movimiento", 20)  # la persona sale
+    assert core.state()["empty"]
+    learner.play("reposo", 25 * 60)
+    empties = [r for r in core.store.recordings() if r["exercise"] == "Vida diaria"]
+    assert len(empties) == 3 and all(r["labels"] == {"movimiento": "reposo", "estacionaria": "vacia"} for r in empties)
+    learner.play("movimiento", 30)
+    assert not core.state()["empty"]
+    learner.play("reposo", 15 * 60)
+    assert sum(r["exercise"] == "Vida diaria" for r in core.store.recordings()) == 3
+
+
+def test_an_altered_moment_cannot_become_the_calm_reference(learner):
+    visit(learner)
+    clip = learner.core.learning()["pending"][0]["id"]
+    for answer in ("vacia", "quieto", "otra"):
+        with pytest.raises(ValueError):
+            learner.core.answer_clip(clip, answer)
+    learner.core.answer_clip(clip, "sento")
+    assert learner.core.store.recordings()[-1]["labels"]["actividad"] == "sentarse_levantarse"
+
+
+def test_everything_with_enough_examples_is_trained_together(learner):
+    core, pid = learner.core, learner.core.profile["id"]
+    from tests import synth
+    for i in range(6):
+        for answer, kind, door in (("entro", "movimiento", 1), ("salio", "movimiento", 2), ("quieto", "reposo", None), ("vacia", "reposo", None)):
+            core._learn_from(pid, "marcado", synth.samples(kind, 35, seed=i * 7 + (door or 5)), 35.0, "5", answer, door)
+    core._train_if_worth()
+    assert learner.job()["error"] is None and core.mode == "detect"
+    assert {m["task"] for m in core.store.models(pid)} == {"movimiento", "estacionaria", "zona", "direccion"}

@@ -46,6 +46,14 @@ Ninguno todavía.
 
 **Pendiente de saber:** revisión del MR70X, versión de Android del Redmi, ritmo real del RSSI.
 
+## Sesión del 25 de diciembre de 2026 (continuación)
+
+**Decisión del usuario:** usar el LiDAR del iPhone 14 Pro Max para copiar la habitación real. Solo para el plano.
+
+**Hecho:** `mapping/roomplan.py` convierte el JSON de RoomPlan en habitación editable; se carga desde Editor 3D → Archivos. Acepta varias variantes del formato. **Sin probar con un archivo real:** no se pudo consultar un ejemplo oficial ni la ficha de la app RoomTrace. Si el archivo del usuario no se reconoce, adaptar el lector con su estructura, sin subir el archivo al repositorio.
+
 ## Próxima tarea
+
+Recibir el escaneo de la habitación y comprobar la importación.
 
 Recibir el diagnóstico del Xiaomi (`~/.wavevision/diagnostico.txt` o la pantalla de Inicio) y ajustar ventana y ritmo a lo medido.

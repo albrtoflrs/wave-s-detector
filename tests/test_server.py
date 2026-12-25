@@ -107,6 +107,18 @@ def test_long_empty_trial_is_a_test_recording(web, token):
     assert rec["purpose"] == "prueba" and rec["seconds"] == 1800 and rec["labels"] == {"movimiento": "reposo"}
 
 
+def test_import_scan_does_not_touch_the_saved_room(web, token):
+    from tests import scan
+
+    before = web("GET", "/api/room", token=token)[1]["room"]
+    status, data = web("POST", "/api/room/validate", scan.make([(0, 0), (3, 0), (3, 4), (0, 4)], [(1, 0, 0)]), token)
+    assert status == 200 and data["scan"] and data["room"]["width"] == 3 and data["notes"]
+    assert web("GET", "/api/room", token=token)[1]["room"] == before
+    status, data = web("POST", "/api/room/validate", before, token)
+    assert status == 200 and not data["scan"] and data["room"] == before
+    assert web("POST", "/api/room/validate", {"hola": 1}, token)[0] == 400
+
+
 def test_bad_requests(web, token):
     assert web("POST", "/api/config", {"port": 1}, token)[0] == 400
     assert web("POST", "/api/config", {"otra": 1}, token)[0] == 400

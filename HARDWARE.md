@@ -39,6 +39,7 @@ Con el firmware oficial no hemos encontrado ninguna vía documentada para obtene
 
 - Safari **no** puede leer la intensidad WiFi. Apple no ofrece una vía general para las apps: [foro de Apple](https://developer.apple.com/forums/thread/835163).
 - La app **Atajos** sí la muestra desde iOS 17: [intuitibits](https://www.intuitibits.com/4mt0). WaveVision puede recibir esos datos (Configuración → «iPhone como receptor»), pero el iPhone tiene que quedarse quieto y con la pantalla encendida. Sin validar.
+- Los modelos Pro llevan LiDAR ([lista de Apple](https://support.apple.com/en-kg/guide/iphone/aside/iphc07537a89/26/ios/27)). Safari no puede usarlo, pero WaveVision importa el plano que exporte otra app. No interviene en la detección.
 - En una web local sin HTTPS, Safari no permite mantener la pantalla encendida.
 
 ## ¿Por qué no hay CSI?

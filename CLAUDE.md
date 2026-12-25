@@ -20,11 +20,11 @@ Habla español y trabaja solo con los dos móviles: sin ordenador y con presupue
 
 - Redmi Note 11S: Helio G96, WiFi 5 (no WiFi 6), sin CSI. RSSI entero cada 3–6 s según Android; el real está por medir.
 - MR70X: revisión sin confirmar (V1 MediaTek, V2 Qualcomm). Firmware oficial, sin tocar.
-- iPhone: visor. Safari no lee RSSI.
+- iPhone 14 Pro Max (confirmado por el usuario): visor. Safari no lee RSSI ni el LiDAR.
 
 ## Restricciones
 
-Sin root, bootloader ni firmware. Sin servicios de pago, nube, cámaras, micrófonos ni GPS. El repositorio es **público**: nunca subir datos de `~/.wavevision`, tokens ni planos reales.
+Sin root, bootloader ni firmware. Sin servicios de pago, nube, cámaras, micrófonos ni GPS. Excepción autorizada por el usuario: escanear la habitación una vez con el LiDAR del iPhone, mediante una app externa, solo para dibujar el plano (`mapping/roomplan.py`). El LiDAR no interviene en la detección. El repositorio es **público**: nunca subir datos de `~/.wavevision`, tokens ni planos reales.
 
 ## Órdenes
 

@@ -13,6 +13,7 @@
 | Falsas alarmas por hora | Pendiente | | |
 | Zonas o puertas | Pendiente | | |
 | Fluidez en el iPhone | Pendiente | | |
+| Importar un escaneo LiDAR real | Pendiente | | |
 
 ## Pruebas de software (25 de diciembre de 2026)
 
@@ -20,7 +21,8 @@ Usan señales sintéticas que solo existen en `tests/`. **Demuestran que el cód
 
 | Prueba | Resultado |
 |---|---|
-| 94 pruebas automáticas de Python | Superadas |
+| 118 pruebas automáticas de Python | Superadas |
+| Importar un escaneo RoomPlan sintético, girado y en seis variantes de formato | Superado |
 | Compilación y 3 pruebas de la app Android en GitHub Actions | Superadas |
 | Comprobación de los 15 módulos web | Superada |
 | Recorrido completo en Chromium emulando un iPhone 14: vincular, calibrar, detectar, perder la señal, detener | Superado |

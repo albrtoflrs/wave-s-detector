@@ -23,10 +23,11 @@ from .. import __version__
 from ..calibration import protocol
 from ..config import ConfigError
 from ..core import Busy
+from ..mapping import roomplan
 from ..mapping.room import KINDS, RoomError, default_room, validate
 
 WEB = Path(__file__).resolve().parent.parent / "web"
-MAX_BODY = 2 * 1024 * 1024
+MAX_BODY = 8 * 1024 * 1024  # un escaneo LiDAR puede ocupar varios megas
 COOKIE = "wv_token"
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
@@ -358,8 +359,12 @@ def put_room(h, core):
 
 @route("POST", "/api/room/validate")
 def check_room(h, core):
-    """Comprueba una habitación importada sin aplicarla."""
-    return {"room": validate(h.body())}
+    """Comprueba o convierte una habitación importada, sin aplicarla."""
+    data = h.body()
+    if "floor" not in data:
+        room, notes = roomplan.convert(data, core.room)
+        return {"room": room, "notes": notes, "scan": True}
+    return {"room": validate(data), "notes": [], "scan": False}
 
 
 @route("GET", "/api/rooms")

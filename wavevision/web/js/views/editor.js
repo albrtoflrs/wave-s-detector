@@ -162,13 +162,16 @@ export default function editor(root) {
       const text = await file.files[0].text();
       let value;
       try { value = JSON.parse(text); } catch { throw new Error('El archivo no es un JSON válido.'); }
-      const { room: clean } = await api('room/validate', value);
+      if (Array.isArray(value)) value = { rooms: value };
+      const { room: clean, notes, scan } = await api('room/validate', value);
       open(clean);
-      toast('Distribución importada. Pulsa Guardar para usarla.');
+      view.setView('iso');
+      if (scan) sheet('Escaneo importado', [h('ul.consejos', {}, notes.map((n) => h('li', {}, n))), h('p.nota', {}, 'Revisa el resultado y pulsa Guardar. Si no te convence, usa Deshacer.')]);
+      else toast('Distribución importada. Pulsa Guardar para usarla.');
     }) });
     const dialog = sheet('Archivos', [h('div.rejilla', {},
       h('button.boton', { onclick: act(async () => { if (dirty) await save(); await api('rooms', { name: `${room.name} ${new Date().toLocaleDateString('es')}` }); toast('Copia guardada.', 'ok'); dialog.close(); }) }, 'Guardar copia'),
-      h('button.boton', { onclick: () => download('habitacion.json', JSON.stringify(room, null, 2)) }, 'Exportar JSON'), h('button.boton', { onclick: () => file.click() }, 'Importar JSON'),
+      h('button.boton', { onclick: () => download('habitacion.json', JSON.stringify(room, null, 2)) }, 'Exportar JSON'), h('button.boton', { onclick: () => file.click() }, 'Importar JSON o escaneo'),
       h('button.boton', { onclick: act(async () => { if (await confirmar('Volver a la inicial', 'Se cargará la habitación provisional de 4 × 5 m. Puedes deshacerlo.', 'Cargar')) open(store.defaultRoom); }) }, 'Distribución inicial')), file,
     rooms.length ? h('ul.lista', {}, rooms.map((r) => h('li', {}, h('div', {}, h('strong', {}, r.name), h('small', {}, date(r.created))), h('div.fila', {}, h('button.boton.mini', { onclick: () => open(r.room) }, 'Abrir'),
       h('button.icono', { 'aria-label': 'Borrar copia', onclick: act(async (e) => { const li = e.currentTarget.closest('li'); await api(`rooms/${r.id}`, undefined, 'DELETE'); li.remove(); }) }, icon('borrar', 18)))))) : null]);

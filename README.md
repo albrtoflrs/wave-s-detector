@@ -59,7 +59,7 @@ Termux muestra una dirección y un código de 6 cifras. En el iPhone, conectado 
 ## Primeros pasos
 
 1. **Diagnóstico** (45 segundos), caminando cerca del Xiaomi.
-2. **Editor 3D:** ajusta medidas, puerta 2 y posición de los dispositivos.
+2. **Editor 3D:** ajusta medidas, puerta 2 y posición de los dispositivos. Con un iPhone Pro puedes escanear la habitación con una app que exporte RoomPlan en JSON e importarla en **Archivos**.
 3. **Calibrar:** graba la habitación vacía y repite los ejercicios piloto de 5 a 10 veces.
 4. **Entrenar** y mirar si las categorías se diferencian.
 5. **Prueba ciega:** es lo único que activa «movimiento probable».
